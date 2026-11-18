@@ -17,9 +17,9 @@ VIEW_Y_GRID_RANGE = 1000
 
 # Star pattern parameters
 # TODO: Make this command line arguments
-CONTACT_ANGLE = Decimal(math.radians(20))
+CONTACT_ANGLE = Decimal(math.radians(50))
 DELTA = Decimal(0.0)
-STEPS = 1
+STEPS = 3
 
 @dataclass(frozen=True)
 class RayIntersection:
@@ -33,7 +33,7 @@ class RayIntersection:
 # Most of this code is borrowed from a side
 # project, which I decided to turn into my
 # final project.
-def kaplan_star_generator(polygon: gt.Polygon) -> tuple[list[gt.Ray], gt.StarPolygon]:
+def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
     n = len(polygon.segments)
     rays: list[tuple[gt.Ray, gt.Ray]] = []
     for i in range(n):
@@ -125,24 +125,22 @@ def kaplan_star_generator(polygon: gt.Polygon) -> tuple[list[gt.Ray], gt.StarPol
         encountered_rays.add(intersection.ray1)
         encountered_rays.add(intersection.ray2)
 
-    return [r for ray_pair in rays for r in ray_pair], gt.StarPolygon(star_points, star_segments + star_visible_segments, star_visible_segments)
+    return gt.StarPolygon(star_points, star_segments + star_visible_segments, star_visible_segments, [r for ray_pair in rays for r in ray_pair])
 
 def main():
     # We use the Decimal module in the Python standard
     # library because it has more precise floats, and
     # avoids floating point woes.
     getcontext().prec = 4
-    tiling = tilings.regular_triangle_tiling()
+    tiling = tilings.regular_square_tiling()
 
     source_tiles = tiling.unique_tiles
     layers: list[tilings.Tiling] = []
-    rays: list[gt.Ray] = []
     for s in range(0, STEPS):
         next_tiles: list[gt.Polygon] = []
         for poly in source_tiles:
-            new_rays, star_poly = kaplan_star_generator(poly)
+            star_poly = kaplan_star_generator(poly)
             next_tiles.append(star_poly)
-            rays += new_rays
         new_layer = tilings.Tiling(next_tiles, tiling.tiling_instructions)
         layers.append(new_layer)
         source_tiles = next_tiles
@@ -154,41 +152,27 @@ def main():
         context.set_line_width(0.5)
 
         # Debug, see source tilings
-        # RED = (1, 0, 0)
-        # BLUE = (0, 0, 1)
-        # current_color = RED
-        # for tile in tiling.tiles:
-        #     # Alternate per tile to make
-        #     # debugging easier
-        #     current_color = RED if current_color == BLUE else BLUE
-        #     context.set_source_rgb(*current_color)
-        #     for segment in tile.segments:
-        #         start_x = float(segment.start.x * x_scale_factor)
-        #         start_y = float(VIEW_Y_GRID_RANGE - (segment.start.y * y_scale_factor))
-        #         end_x = float(segment.end.x * x_scale_factor)
-        #         end_y = float(VIEW_Y_GRID_RANGE - (segment.end.y * y_scale_factor))
-        #         context.move_to(start_x, start_y)
-        #         context.line_to(end_x, end_y)
-        #         context.stroke()
+        RED = (1, 0, 0)
+        BLUE = (0, 0, 1)
+        current_color = RED
+        for tile in tiling.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
+            # Alternate per tile to make
+            # debugging easier
+            current_color = RED if current_color == BLUE else BLUE
+            context.set_source_rgb(*current_color)
+            for segment in tile.segments:
+                start_x = float(segment.start.x * x_scale_factor)
+                start_y = float(VIEW_Y_GRID_RANGE - (segment.start.y * y_scale_factor))
+                end_x = float(segment.end.x * x_scale_factor)
+                end_y = float(VIEW_Y_GRID_RANGE - (segment.end.y * y_scale_factor))
+                context.move_to(start_x, start_y)
+                context.line_to(end_x, end_y)
+                context.stroke()
 
-        # for ray in rays:
-        #     current_color = RED if current_color == BLUE else BLUE
-        #     context.set_source_rgb(*current_color)
-        #     normalized_direction = ray.direction.normalize()
-        #     ray_end = ray.origin + (normalized_direction * Decimal(0.25))
-        #     start_x = float(ray.origin.x * x_scale_factor)
-        #     start_y = float(VIEW_Y_GRID_RANGE - (ray.origin.y * y_scale_factor))
-        #     end_x = float(ray_end.x * x_scale_factor)
-        #     end_y = float(VIEW_Y_GRID_RANGE - (ray_end.y * y_scale_factor))
-
-        #     context.move_to(start_x, start_y)
-        #     context.line_to(end_x, end_y)
-        #     context.stroke()
-
-        context.set_source_rgb(0, 0, 0)
         for t in [star_tiling] + star_tiling.additional_layers:
             for poly in t.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
                 assert isinstance(poly, gt.StarPolygon)
+                context.set_source_rgb(0, 0, 0)
                 for segment in poly.visible_segments:
                     # We have to flip the Y-coordinates for SVG
                     start_x = float(segment.start.x * x_scale_factor)
@@ -199,6 +183,21 @@ def main():
                     context.move_to(start_x, start_y)
                     context.line_to(end_x, end_y)
                     context.stroke()
+
+                for ray in poly.rays:
+                    current_color = RED if current_color == BLUE else BLUE
+                    context.set_source_rgb(*current_color)
+                    normalized_direction = ray.direction.normalize()
+                    ray_end = ray.origin + (normalized_direction * Decimal(0.25))
+                    start_x = float(ray.origin.x * x_scale_factor)
+                    start_y = float(VIEW_Y_GRID_RANGE - (ray.origin.y * y_scale_factor))
+                    end_x = float(ray_end.x * x_scale_factor)
+                    end_y = float(VIEW_Y_GRID_RANGE - (ray_end.y * y_scale_factor))
+
+                    context.move_to(start_x, start_y)
+                    context.line_to(end_x, end_y)
+                    context.stroke()
+
 
 if __name__ == "__main__":
     main()
