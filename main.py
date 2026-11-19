@@ -75,8 +75,7 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
             intersections.append(RayIntersection(r1, r2, point, cost, r1_sibling, r2_sibling))
 
     intersections.sort(key=lambda x: x.cost)
-    star_segments: list[gt.Segment] = []
-    star_visible_segments: list[gt.Segment] = []
+    star_segments: list[tuple[gt.Segment, bool]] = []
     star_points: list[gt.Vector2] = []
     encountered_rays: set[gt.Ray] = set()
     for intersection in intersections:
@@ -100,11 +99,11 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
             if not points_colinear:
                 ray1_segment = gt.Segment(intersection.ray1.origin, intersection.point)
                 ray2_segment = gt.Segment(intersection.ray2.origin, intersection.point)
-                star_visible_segments.append(ray1_segment)
-                star_visible_segments.append(ray2_segment)
+                star_segments.append((ray1_segment, True))
+                star_segments.append((ray2_segment, True))
             else:
                 ray_segment = gt.Segment(intersection.ray1.origin, intersection.ray2.origin)
-                star_visible_segments.append(ray_segment)
+                star_segments.append((ray_segment, True))
             star_points.append(intersection.ray1.origin)
             star_points.append(intersection.ray2.origin)
 
@@ -113,25 +112,27 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
             if res1:
                 _, point = res1
                 star_points.append(point)
-                star_visible_segments.append(gt.Segment(intersection.ray1.origin, point))
-                star_segments.append(gt.Segment(point, intersection.point))
+                star_segments.append((gt.Segment(intersection.ray1.origin, point), False))
+                star_segments.append((gt.Segment(point, intersection.point), True))
             res2 = intersection.ray2.get_intersection_with(intersection.ray2_sibling)
             if res2:
                 _, point = res2
                 star_points.append(point)
-                star_visible_segments.append(gt.Segment(intersection.ray2.origin, point))
-                star_segments.append(gt.Segment(point, intersection.point))
+                star_segments.append((gt.Segment(intersection.ray2.origin, point), False))
+                star_segments.append((gt.Segment(point, intersection.point), True))
 
         encountered_rays.add(intersection.ray1)
         encountered_rays.add(intersection.ray2)
 
-    return gt.StarPolygon(star_points, star_segments + star_visible_segments, star_visible_segments, [r for ray_pair in rays for r in ray_pair])
+    star_segments_in_polygon = [s for s, is_p in star_segments if is_p]
+    star_segments_not_in_polygon = [s for s, _ in star_segments]
+    return gt.StarPolygon(star_points, star_segments_in_polygon, star_segments_not_in_polygon, [r for ray_pair in rays for r in ray_pair])
 
 def main():
     # We use the Decimal module in the Python standard
     # library because it has more precise floats, and
     # avoids floating point woes.
-    getcontext().prec = 4
+    getcontext().prec = 28
     tiling = tilings.regular_square_tiling()
 
     source_tiles = tiling.unique_tiles
@@ -156,6 +157,7 @@ def main():
         BLUE = (0, 0, 1)
         current_color = RED
         for tile in tiling.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
+            continue
             # Alternate per tile to make
             # debugging easier
             current_color = RED if current_color == BLUE else BLUE
@@ -173,7 +175,7 @@ def main():
             for poly in t.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
                 assert isinstance(poly, gt.StarPolygon)
                 context.set_source_rgb(0, 0, 0)
-                for segment in poly.visible_segments:
+                for segment in poly.segments + poly.purely_visible_segments:
                     # We have to flip the Y-coordinates for SVG
                     start_x = float(segment.start.x * x_scale_factor)
                     start_y = float(VIEW_Y_GRID_RANGE - (segment.start.y * y_scale_factor))
@@ -183,7 +185,7 @@ def main():
                     context.move_to(start_x, start_y)
                     context.line_to(end_x, end_y)
                     context.stroke()
-
+                continue
                 for ray in poly.rays:
                     current_color = RED if current_color == BLUE else BLUE
                     context.set_source_rgb(*current_color)

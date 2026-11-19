@@ -167,14 +167,14 @@ class Polygon:
 
 @dataclass
 class StarPolygon(Polygon):
-    visible_segments: list[Segment] = field(default_factory=list)
+    purely_visible_segments: list[Segment] = field(default_factory=list)
     rays: list[Ray] = field(default_factory=list)
 
     @override
     def translate(self, translation_vector: Vector2) -> 'Polygon':
         return StarPolygon([v + translation_vector for v in self.vertices],
                            [segment.translate(translation_vector) for segment in self.segments],
-                           [vs.translate(translation_vector) for vs in self.visible_segments],
+                           [vs.translate(translation_vector) for vs in self.purely_visible_segments],
                            [r.translate(translation_vector) for r in self.rays])
 
     @override
@@ -182,5 +182,5 @@ class StarPolygon(Polygon):
         center = self.average_center if pivot is None else pivot
         return StarPolygon([v.rotate_around_center(radians, center) for v in self.vertices],
                            [segment.rotate_around_center(radians, center) for segment in self.segments],
-                           [vs.rotate_around_center(radians, center) for vs in self.visible_segments],
+                           [vs.rotate_around_center(radians, center) for vs in self.purely_visible_segments],
                            [r.rotate_around_center(radians, center) for r in self.rays])
