@@ -5,32 +5,166 @@ import random
 from typing import override
 
 @dataclass(frozen=True)
+class Transformation2D:
+    a: Decimal
+    b: Decimal
+    c: Decimal
+
+    d: Decimal
+    e: Decimal
+    f: Decimal
+
+    g: Decimal
+    h: Decimal
+    i: Decimal
+
+    @classmethod
+    def no_transform(cls) -> 'Transformation2D':
+        return cls(Decimal(1), Decimal(0), Decimal(0),
+                   Decimal(0), Decimal(1), Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+    @classmethod
+    def translate(cls, dx: Decimal, dy: Decimal) -> 'Transformation2D':
+        return cls(Decimal(1), Decimal(0), Decimal(dx),
+                   Decimal(0), Decimal(1), Decimal(dy),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+    @classmethod
+    def from_radians(cls, angle: Decimal, center: 'Vector2 | None' = None) -> 'Transformation2D':
+        sin = Decimal(math.sin(angle))
+        cos = Decimal(math.cos(angle))
+        transform = cls(cos, -sin, Decimal(0),
+                   sin, cos, Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+        if center is not None:
+            translate_to_origin = cls.translate(-center.x, -center.y)
+            translate_back_to_center = cls.translate(center.x, center.y)
+            transform = cls.compose_matrices(transform, translate_to_origin)
+            transform = cls.compose_matrices(translate_back_to_center, transform)
+        return transform
+
+    @classmethod
+    def scale(cls, sx: Decimal, sy: Decimal, center: 'Vector2 | None' = None) -> 'Transformation2D':
+        transform = cls(sx, Decimal(0), Decimal(0),
+                   Decimal(0), sy, Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+        if center is not None:
+            translate_to_origin = cls.translate(-center.x, -center.y)
+            translate_back_to_center = cls.translate(center.x, center.y)
+            transform = cls.compose_matrices(transform, translate_to_origin)
+            transform = cls.compose_matrices(translate_back_to_center, transform)
+        return transform
+
+    @classmethod
+    def mirror_x(cls, center: 'Vector2 | None' = None) -> 'Transformation2D':
+        transform = cls(Decimal(1), Decimal(0), Decimal(0),
+                   Decimal(0), Decimal(-1), Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+        if center is not None:
+            translate_to_origin = cls.translate(-center.x, -center.y)
+            translate_back_to_center = cls.translate(center.x, center.y)
+            transform = cls.compose_matrices(transform, translate_to_origin)
+            transform = cls.compose_matrices(translate_back_to_center, transform)
+        return transform
+
+    @classmethod
+    def mirror_y(cls, center: 'Vector2 | None' = None) -> 'Transformation2D':
+        transform = cls(Decimal(-1), Decimal(0), Decimal(0),
+                   Decimal(0), Decimal(1), Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+        if center is not None:
+            translate_to_origin = cls.translate(-center.x, -center.y)
+            translate_back_to_center = cls.translate(center.x, center.y)
+            transform = cls.compose_matrices(transform, translate_to_origin)
+            transform = cls.compose_matrices(translate_back_to_center, transform)
+        return transform
+
+    @classmethod
+    def identity(cls) -> 'Transformation2D':
+        return cls(Decimal(1), Decimal(0), Decimal(0),
+                   Decimal(0), Decimal(1), Decimal(0),
+                   Decimal(0), Decimal(0), Decimal(1))
+
+    def apply_to_vector(self, other: 'Vector2') -> 'Vector2':
+        return Vector2(self.a * other.x + self.b * other.y + self.c * other.w,
+                       self.d * other.x + self.e * other.y + self.f * other.w,
+                       self.g * other.x + self.h * other.y + self.i * other.w)
+
+    @classmethod
+    def compose_matrices(cls, left_matrix: 'Transformation2D', right_matrix: 'Transformation2D') -> 'Transformation2D':
+        return cls(
+                    # First row
+                    left_matrix.a * right_matrix.a + left_matrix.b * right_matrix.d + left_matrix.c * right_matrix.g,
+                    left_matrix.a * right_matrix.b + left_matrix.b * right_matrix.e + left_matrix.c * right_matrix.h,
+                    left_matrix.a * right_matrix.c + left_matrix.b * right_matrix.f + left_matrix.c * right_matrix.i,
+
+                    # Second row
+                    left_matrix.d * right_matrix.a + left_matrix.e * right_matrix.d + left_matrix.f * right_matrix.g,
+                    left_matrix.d * right_matrix.b + left_matrix.e * right_matrix.e + left_matrix.f * right_matrix.h,
+                    left_matrix.d * right_matrix.c + left_matrix.e * right_matrix.f + left_matrix.f * right_matrix.i,
+
+                    # Third row
+                    left_matrix.g * right_matrix.a + left_matrix.h * right_matrix.d + left_matrix.i * right_matrix.g,
+                    left_matrix.g * right_matrix.b + left_matrix.h * right_matrix.e + left_matrix.i * right_matrix.h,
+                    left_matrix.g * right_matrix.c + left_matrix.h * right_matrix.f + left_matrix.i * right_matrix.i,
+                )
+
+
+@dataclass(frozen=True)
 class Vector2:
     x: Decimal
     y: Decimal
+    w: Decimal = field(default=Decimal(1))
 
     def __add__(self, other: 'Vector2') -> 'Vector2':
-        return Vector2(self.x + other.x, self.y + other.y)
+        return Vector2(self.x + other.x, self.y + other.y, self.w + other.w)
 
     def __sub__(self, other: 'Vector2') -> 'Vector2':
-        return Vector2(self.x - other.x, self.y - other.y)
+        return Vector2(self.x - other.x, self.y - other.y, self.w - other.w)
 
     def __mul__(self, scalar: Decimal) -> 'Vector2':
-        return Vector2(self.x * scalar, self.y * scalar)
+        return Vector2(self.x * scalar, self.y * scalar, self.w * scalar)
 
     def __truediv__(self, scalar: Decimal) -> 'Vector2':
-        return Vector2(self.x / scalar, self.y / scalar)
+        return Vector2(self.x / scalar, self.y / scalar, self.w / scalar)
+
+    def xy(self) -> tuple[Decimal, Decimal]:
+        return self.x, self.y
+
+    def to_cartesian(self) -> tuple[Decimal, Decimal]:
+        # A vector where W is
+        # 0 is a directional vector,
+        # which cannot easily be
+        # converted to Cartesian coordinates.
+        if self.w == 0:
+            raise ValueError("Cannot convert a vector with a zero w component to Cartesian coordinates.")
+        return self.x / self.w, self.y / self.w
 
     def cross(self, other: 'Vector2') -> Decimal:
-        return self.x * other.y - self.y * other.x
+        self_x, self_y = self.xy()
+        other_x, other_y = other.xy()
+        return self_x * other_y - self_y * other_x
 
     def dot(self, other: 'Vector2') -> Decimal:
-        return self.x * other.x + self.y * other.y
+        self_x, self_y = self.xy()
+        other_x, other_y = other.xy()
+        return self_x * other_x + self_y * other_y
 
     def magnitude(self) -> Decimal:
-        return Decimal(math.hypot(self.x, self.y))
+        x, y = self.xy()
+        return Decimal(math.hypot(x, y))
 
     def normalize(self) -> 'Vector2':
+        # Normalize only makes sense for
+        # "directional" vectors, where W
+        # is 0.
+        if self.w != 0:
+            raise ValueError("Cannot normalize a vector with a non-zero w component.")
         return self / self.magnitude()
 
     def rotate_around_center(self, radians: Decimal, center: Vector2) -> 'Vector2':
@@ -54,22 +188,20 @@ class Segment:
     def midpoint(self) -> Vector2:
         return (self.start + self.end) / Decimal(2)
 
-    def translate(self, translation_vector: Vector2) -> 'Segment':
-        return Segment(self.start + translation_vector, self.end + translation_vector)
-
-    def rotate_around_center(self, radians: Decimal, center: Vector2) -> 'Segment':
-        return Segment(self.start.rotate_around_center(radians, center), self.end.rotate_around_center(radians, center))
+    def transform(self, matrix: Transformation2D) -> 'Segment':
+        return Segment(matrix.apply_to_vector(self.start), matrix.apply_to_vector(self.end))
 
 @dataclass(frozen=True)
 class Ray:
     origin: Vector2
     direction: Vector2
 
-    def translate(self, translation_vector: Vector2) -> 'Ray':
-        return Ray(self.origin + translation_vector, self.direction)
+    def __post_init__(self):
+        if self.direction.w != 0:
+            raise ValueError("Cannot create a ray with a non-zero w component in the direction vector.")
 
-    def rotate_around_center(self, radians: Decimal, center: Vector2) -> 'Ray':
-        return Ray(self.origin.rotate_around_center(radians, center), self.direction.rotate_around_center(radians, Vector2.origin()))
+    def transform(self, matrix: Transformation2D) -> 'Ray':
+        return Ray(matrix.apply_to_vector(self.origin), matrix.apply_to_vector(self.direction))
 
     def get_intersection_with(self, ray2: Ray) -> tuple[Decimal, Vector2] | None:
         if self.origin == ray2.origin:
@@ -115,13 +247,8 @@ class Polygon:
         self.average_center = Vector2(Decimal(sum(v.x for v in self.vertices) / len(self.vertices)),
                                       Decimal(sum(v.y for v in self.vertices) / len(self.vertices)))
 
-    def translate(self, translation_vector: Vector2) -> 'Polygon':
-        return Polygon([v + translation_vector for v in self.vertices], [segment.translate(translation_vector) for segment in self.segments])
-
-    def rotate(self, radians: Decimal, pivot: Vector2 | None = None) -> 'Polygon':
-        center = self.average_center if pivot is None else pivot
-        return Polygon([v.rotate_around_center(radians, center) for v in self.vertices],
-                       [segment.rotate_around_center(radians, center) for segment in self.segments])
+    def transform(self, matrix: Transformation2D) -> 'Polygon':
+        return Polygon([matrix.apply_to_vector(v) for v in self.vertices], [segment.transform(matrix) for segment in self.segments])
 
     def in_bounds(self, point: Vector2) -> bool:
         test_points: list[Vector2] = []
@@ -171,16 +298,8 @@ class StarPolygon(Polygon):
     rays: list[Ray] = field(default_factory=list)
 
     @override
-    def translate(self, translation_vector: Vector2) -> 'Polygon':
-        return StarPolygon([v + translation_vector for v in self.vertices],
-                           [segment.translate(translation_vector) for segment in self.segments],
-                           [vs.translate(translation_vector) for vs in self.purely_visible_segments],
-                           [r.translate(translation_vector) for r in self.rays])
-
-    @override
-    def rotate(self, radians: Decimal, pivot: Vector2 | None = None) -> 'Polygon':
-        center = self.average_center if pivot is None else pivot
-        return StarPolygon([v.rotate_around_center(radians, center) for v in self.vertices],
-                           [segment.rotate_around_center(radians, center) for segment in self.segments],
-                           [vs.rotate_around_center(radians, center) for vs in self.purely_visible_segments],
-                           [r.rotate_around_center(radians, center) for r in self.rays])
+    def transform(self, matrix: Transformation2D) -> 'Polygon':
+        return StarPolygon([matrix.apply_to_vector(v) for v in self.vertices],
+                           [segment.transform(matrix) for segment in self.segments],
+                           [vs.transform(matrix) for vs in self.purely_visible_segments],
+                           [r.transform(matrix) for r in self.rays])

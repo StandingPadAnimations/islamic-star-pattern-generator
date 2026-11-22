@@ -45,9 +45,9 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
         origin_b = midpoint + (edge_dir * DELTA)
 
         # Rotate by 90 degrees to get the normal
-        inward_normal = gt.Vector2(edge_dir.y, -edge_dir.x)
+        inward_normal = gt.Vector2(edge_dir.y, -edge_dir.x, Decimal(0))
         if not polygon.in_bounds(midpoint + inward_normal * Decimal(0.01)):
-            inward_normal = gt.Vector2(-edge_dir.y, edge_dir.x)
+            inward_normal = gt.Vector2(-edge_dir.y, edge_dir.x, Decimal(0))
 
         sin_of_angle = Decimal(math.sin(CONTACT_ANGLE))
         cos_of_angle = Decimal(math.cos(CONTACT_ANGLE))
@@ -186,6 +186,7 @@ def main():
                     context.line_to(end_x, end_y)
                     context.stroke()
                 continue
+
                 for ray in poly.rays:
                     current_color = RED if current_color == BLUE else BLUE
                     context.set_source_rgb(*current_color)
