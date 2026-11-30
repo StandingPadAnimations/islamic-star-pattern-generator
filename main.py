@@ -19,7 +19,8 @@ VIEW_Y_GRID_RANGE = 1000
 # TODO: Make this command line arguments
 CONTACT_ANGLE = Decimal(math.radians(60))
 DELTA = Decimal('0.0')
-STEPS = 2
+STEPS = 1
+INTERSECTIONS = 1
 
 @dataclass(frozen=True)
 class RayIntersection:
@@ -77,9 +78,12 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
     intersections.sort(key=lambda x: x.cost)
     star_segments: list[tuple[gt.Segment, bool]] = []
     star_points: list[gt.Vector2] = []
-    encountered_rays: set[gt.Ray] = set()
+    encountered_rays: dict[gt.Ray, int] = {}
     for intersection in intersections:
-        if intersection.ray1 in encountered_rays or intersection.ray2 in encountered_rays:
+        ray1_encounters = encountered_rays.get(intersection.ray1, 0)
+        ray2_encounters = encountered_rays.get(intersection.ray2, 0)
+
+        if ray1_encounters == INTERSECTIONS or ray2_encounters == INTERSECTIONS:
             continue
 
         try:
@@ -121,8 +125,8 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
                 star_segments.append((gt.Segment(intersection.ray2.origin, point), False))
                 star_segments.append((gt.Segment(point, intersection.point), True))
 
-        encountered_rays.add(intersection.ray1)
-        encountered_rays.add(intersection.ray2)
+        encountered_rays[intersection.ray1] = ray1_encounters + 1
+        encountered_rays[intersection.ray2] = ray2_encounters + 1
 
     star_segments_in_polygon = [s for s, is_p in star_segments if is_p]
     star_segments_not_in_polygon = [s for s, _ in star_segments]
