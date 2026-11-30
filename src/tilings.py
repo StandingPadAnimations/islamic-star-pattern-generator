@@ -12,13 +12,15 @@ class TilingInstruction:
 
 @dataclass(frozen=True)
 class Tiling:
+    step_x: Decimal = Decimal(1)
+    step_y: Decimal = Decimal(1)
     unique_tiles: list[gt.Polygon] = field(default_factory=list)
     tiling_instructions: list[TilingInstruction] = field(default_factory=list)
 
     def generate_tiling(self, x_range: int, y_range: int) -> Iterator[gt.Polygon]:
         for x in range(0, x_range):
             for y in range(0, y_range):
-                offset_transform = gt.Transformation2D.translate(Decimal(x), Decimal(y))
+                offset_transform = gt.Transformation2D.translate(Decimal(x) * self.step_x, Decimal(y) * self.step_y)
                 for instruction in self.tiling_instructions:
                     polygon_to_tile = self.unique_tiles[instruction.index]
                     composed_transform = gt.Transformation2D.compose_matrices(offset_transform, instruction.transform)
@@ -87,4 +89,30 @@ def regular_triangle_tiling() -> Tiling:
     flipped = gt.Transformation2D.mirror_y(center=gt.Vector2(Decimal(0.5), Decimal(0.5)))
     transform = gt.Transformation2D.compose_matrices(translated, flipped)
     tiling.tiling_instructions.append(TilingInstruction(0, transform))
+    return tiling
+
+def regular_hexagon_tiling() -> Tiling:
+    """Create a grid of regular hexagons."""
+    tiling = Tiling(step_x=Decimal('1.5'), step_y=(Decimal(3).sqrt() / Decimal(2)))
+
+    # Unlike the other tilings here, we're defining the hexagon
+    # with its center at the origin, because it's easier that way.
+    v1 = gt.Vector2(Decimal(0.5), Decimal(0))
+    v2 = gt.Vector2(Decimal(0.5/2), Decimal(0.5*(math.sqrt(3))/2))
+    v3 = gt.Vector2(-Decimal(0.5/2), Decimal(0.5*(math.sqrt(3))/2))
+    v4 = gt.Vector2(-Decimal(0.5), Decimal(0))
+    v5 = gt.Vector2(-Decimal(0.5/2), -Decimal(0.5*(math.sqrt(3))/2))
+    v6 = gt.Vector2(Decimal(0.5/2), -Decimal(0.5*(math.sqrt(3))/2))
+
+    segment_1 = gt.Segment(v1, v2)
+    segment_2 = gt.Segment(v2, v3)
+    segment_3 = gt.Segment(v3, v4)
+    segment_4 = gt.Segment(v4, v5)
+    segment_5 = gt.Segment(v5, v6)
+    segment_6 = gt.Segment(v6, v1)
+
+    tiling.unique_tiles.append(gt.Polygon([v1, v2, v3, v4, v5, v6], [segment_1, segment_2, segment_3, segment_4, segment_5, segment_6]))
+    tiling.tiling_instructions.append(TilingInstruction(0, gt.Transformation2D.no_transform()))
+    tiling.tiling_instructions.append(TilingInstruction(0, gt.Transformation2D.translate(Decimal(1.5*0.5), Decimal(0.5*(math.sqrt(3))/2))))
+
     return tiling

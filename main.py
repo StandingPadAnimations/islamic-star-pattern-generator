@@ -133,7 +133,7 @@ def main():
     # library because it has more precise floats, and
     # avoids floating point woes.
     getcontext().prec = 28
-    tiling = tilings.regular_square_tiling()
+    tiling = tilings.regular_hexagon_tiling()
 
     source_tiles = tiling.unique_tiles
     layers: list[tilings.Tiling] = []
@@ -142,10 +142,10 @@ def main():
         for poly in source_tiles:
             star_poly = kaplan_star_generator(poly)
             next_tiles.append(star_poly)
-        new_layer = tilings.Tiling(next_tiles, tiling.tiling_instructions)
+        new_layer = tilings.Tiling(step_x=tiling.step_x, step_y=tiling.step_y, unique_tiles=next_tiles, tiling_instructions=tiling.tiling_instructions)
         layers.append(new_layer)
         source_tiles = next_tiles
-    star_tiling = tilings.LayeredTiling(layers[0].unique_tiles, tiling.tiling_instructions, layers[1:])
+    star_tiling = tilings.LayeredTiling(step_x=tiling.step_x, step_y=tiling.step_y, unique_tiles=layers[0].unique_tiles, tiling_instructions=tiling.tiling_instructions, additional_layers=layers[1:])
 
     x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / X_GRID_RANGE), Decimal(VIEW_Y_GRID_RANGE / Y_GRID_RANGE)
     with cairo.SVGSurface("output.svg", VIEW_X_GRID_RANGE, VIEW_Y_GRID_RANGE) as surface:
