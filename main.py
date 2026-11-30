@@ -17,9 +17,9 @@ VIEW_Y_GRID_RANGE = 1000
 
 # Star pattern parameters
 # TODO: Make this command line arguments
-CONTACT_ANGLE = Decimal(math.radians(50))
-DELTA = Decimal(0.0)
-STEPS = 3
+CONTACT_ANGLE = Decimal(math.radians(60))
+DELTA = Decimal('0.0')
+STEPS = 2
 
 @dataclass(frozen=True)
 class RayIntersection:
