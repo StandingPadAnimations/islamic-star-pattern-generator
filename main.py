@@ -1,9 +1,13 @@
+import array
 from dataclasses import dataclass
 from decimal import Decimal, DivisionByZero, InvalidOperation, getcontext
 import itertools
 import math
 
 import cairo
+import pygame
+import moderngl
+import numpy as np
 
 from src import tilings
 from src import geometry_types as gt
@@ -132,6 +136,56 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
     star_segments_not_in_polygon = [s for s, _ in star_segments]
     return gt.StarPolygon(star_points, star_segments_in_polygon, star_segments_not_in_polygon, [r for ray_pair in rays for r in ray_pair])
 
+
+FLAGS = pygame.OPENGL | pygame.DOUBLEBUF
+VERTEX_SHADER = """
+#version 330 core
+
+layout (location = 0) in vec2 in_vert;
+layout (location = 1) in vec2 in_texcoord;
+
+layout (location = 2) in vec2 aP0;
+layout (location = 3) in vec2 aP1;
+
+uniform vec2 uResolution;
+uniform float uThickness;
+
+out vec2 vUV;
+
+void main() {
+    vUV = in_texcoord;
+
+    vec2 dir = aP1 - aP0;
+    float len = length(dir);
+    vec2 tangent = (len > 0.0001) ? (dir / len) : vec2(1.0, 0.0);
+    vec2 normal = vec2(-tangent.y, tangent.x);
+
+    vec2 pixelPos = aP0 + tangent * (in_texcoord.x * len) + normal * (in_vert.y * uThickness * 0.5);
+    vec2 ndc = (pixelPos / uResolution) * 2.0 - 1.0;
+    ndc.y = -ndc.y;
+
+    gl_Position = vec4(ndc, 0.0, 1.0);
+}
+"""
+
+FRAGMENT_SHADER="""
+#version 330 core
+
+in vec2 vUV;
+uniform vec4 uColor;
+
+out vec4 FragColor;
+
+void main() {
+    float dist = abs(vUV.y * 2.0 - 1.0);
+    float delta = fwidth(dist);
+    float alpha = 1.0 - smoothstep(1.0 - delta, 1.0, dist);
+
+    if (alpha <= 0.0) discard;
+    FragColor = vec4(uColor.rgb, uColor.a * alpha);;
+}
+"""
+
 def main():
     # We use the Decimal module in the Python standard
     # library because it has more precise floats, and
@@ -151,7 +205,87 @@ def main():
         source_tiles = next_tiles
     star_tiling = tilings.LayeredTiling(step_x=tiling.step_x, step_y=tiling.step_y, unique_tiles=layers[0].unique_tiles, tiling_instructions=tiling.tiling_instructions, additional_layers=layers[1:])
 
+    # Rendering
     x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / X_GRID_RANGE), Decimal(VIEW_Y_GRID_RANGE / Y_GRID_RANGE)
+    resolution = (800, 800)
+    _ = pygame.init()
+    pygame.display.set_caption("Islamic Star Pattern Generator")
+    screen = pygame.display.set_mode(resolution, FLAGS | pygame.RESIZABLE)
+    clock = pygame.time.Clock()
+    ctx = moderngl.create_context()
+    ctx.enable(moderngl.BLEND)
+    ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+    quad_buffer = ctx.buffer(data=array.array('f', [
+        -1.0, 1.0, 0.0, 0.0,
+        1.0, 1.0, 1.0, 0.0,
+        -1.0, -1.0, 0.0, 1.0,
+        1.0, -1.0, 1.0, 1.0,
+    ]))
+    shader_program = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+
+    is_running = True
+    is_fullscreen = False
+    while is_running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                is_running = False
+            if event.type == pygame.VIDEORESIZE:
+                resolution = (event.w, event.h)
+                ctx.viewport = (0, 0, resolution[0], resolution[1])
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_F11:
+                    if is_fullscreen:
+                        resolution = pygame.display.get_desktop_sizes()[0]
+                        flags = FLAGS | pygame.FULLSCREEN
+                    else:
+                        resolution = screen.size
+                        flags = FLAGS | pygame.RESIZABLE
+                    screen = pygame.display.set_mode(resolution, flags)
+                    resolution = screen.size
+                    ctx.viewport = (0, 0, resolution[0], resolution[1])
+                    is_fullscreen = not is_fullscreen
+
+        sx = resolution[0] / X_GRID_RANGE
+        sy = resolution[1] / Y_GRID_RANGE
+        segments: list[tuple[float, float, float, float]] = []
+        for t in [star_tiling] + star_tiling.additional_layers:
+            for poly in t.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
+                assert isinstance(poly, gt.StarPolygon)
+                segments += [
+                    (
+                        float(segment.start.x) * sx,
+                        float(segment.start.y) * sy,
+                        float(segment.end.x) * sx,
+                        float(segment.end.y) * sy,
+                    )
+                    for segment in poly.segments]
+
+                shader_program["uResolution"] = resolution
+                shader_program["uThickness"] = 3.0
+                shader_program["uColor"] = (0.0, 0.0, 0.0, 1.0)
+
+        segments_array = np.asarray(segments, dtype="f4")
+        num_segments = len(segments_array)
+        if not num_segments:
+            continue
+
+        ctx.clear(1.0, 1.0, 1.0)
+        instance_vbo = ctx.buffer(reserve=num_segments * 4 * 4)
+        render_object = ctx.vertex_array(
+                        shader_program,
+                        [
+                            (quad_buffer, '2f 2f', 'in_vert', 'in_texcoord'),
+                            (instance_vbo, "2f 2f/i", "aP0", "aP1")
+                        ]
+                    )
+        instance_vbo.write(segments_array.tobytes())
+        render_object.render(moderngl.TRIANGLE_STRIP, vertices=4, instances=num_segments)
+
+        pygame.display.flip()
+        _ = clock.tick(30)
+    pygame.quit()
+
+    return
     with cairo.SVGSurface("output.svg", VIEW_X_GRID_RANGE, VIEW_Y_GRID_RANGE) as surface:
         context = cairo.Context(surface)
         context.set_line_width(0.5)
