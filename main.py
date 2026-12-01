@@ -11,20 +11,12 @@ import numpy as np
 
 from src import tilings
 from src import geometry_types as gt
+from src import command_prompt as cp
 
-X_GRID_RANGE = 10
-Y_GRID_RANGE = 10
 ZOOM_OUT = 2
 
 VIEW_X_GRID_RANGE = 1000
 VIEW_Y_GRID_RANGE = 1000
-
-# Star pattern parameters
-# TODO: Make this command line arguments
-CONTACT_ANGLE = Decimal(math.radians(60))
-DELTA = Decimal('0.0')
-STEPS = 1
-INTERSECTIONS = 1
 
 @dataclass(frozen=True)
 class RayIntersection:
@@ -38,7 +30,7 @@ class RayIntersection:
 # Most of this code is borrowed from a side
 # project, which I decided to turn into my
 # final project.
-def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
+def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.StarPolygon:
     n = len(polygon.segments)
     rays: list[tuple[gt.Ray, gt.Ray]] = []
     for i in range(n):
@@ -46,16 +38,16 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
         midpoint = segment.midpoint()
 
         edge_dir = (segment.end - segment.start).normalize()
-        origin_a = midpoint - (edge_dir * DELTA)
-        origin_b = midpoint + (edge_dir * DELTA)
+        origin_a = midpoint - (edge_dir * params.delta)
+        origin_b = midpoint + (edge_dir * params.delta)
 
         # Rotate by 90 degrees to get the normal
         inward_normal = gt.Vector2(edge_dir.y, -edge_dir.x, Decimal(0))
         if not polygon.in_bounds(midpoint + inward_normal * Decimal(0.01)):
             inward_normal = gt.Vector2(-edge_dir.y, edge_dir.x, Decimal(0))
 
-        sin_of_angle = Decimal(math.sin(CONTACT_ANGLE))
-        cos_of_angle = Decimal(math.cos(CONTACT_ANGLE))
+        sin_of_angle = Decimal(math.sin(params.contact_angle_radians))
+        cos_of_angle = Decimal(math.cos(params.contact_angle_radians))
         direction_a = (edge_dir * cos_of_angle) + (inward_normal * sin_of_angle)
         direction_b = (edge_dir * -cos_of_angle) + (inward_normal * sin_of_angle)
 
@@ -87,7 +79,7 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
         ray1_encounters = encountered_rays.get(intersection.ray1, 0)
         ray2_encounters = encountered_rays.get(intersection.ray2, 0)
 
-        if ray1_encounters == INTERSECTIONS or ray2_encounters == INTERSECTIONS:
+        if ray1_encounters == params.intersections or ray2_encounters == params.intersections:
             continue
 
         try:
@@ -103,7 +95,7 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
         if not points_colinear:
             star_points.append(intersection.point)
 
-        if DELTA == 0.0:
+        if params.delta == 0.0:
             if not points_colinear:
                 ray1_segment = gt.Segment(intersection.ray1.origin, intersection.point)
                 ray2_segment = gt.Segment(intersection.ray2.origin, intersection.point)
@@ -115,7 +107,7 @@ def kaplan_star_generator(polygon: gt.Polygon) -> gt.StarPolygon:
             star_points.append(intersection.ray1.origin)
             star_points.append(intersection.ray2.origin)
 
-        elif DELTA > 0.0:
+        elif params.delta > 0.0:
             res1 = intersection.ray1.get_intersection_with(intersection.ray1_sibling)
             if res1:
                 _, point = res1
@@ -190,23 +182,9 @@ def main():
     # We use the Decimal module in the Python standard
     # library because it has more precise floats, and
     # avoids floating point woes.
-    getcontext().prec = 28
-    tiling = tilings.regular_hexagon_tiling()
-
-    source_tiles = tiling.unique_tiles
-    layers: list[tilings.Tiling] = []
-    for s in range(0, STEPS):
-        next_tiles: list[gt.Polygon] = []
-        for poly in source_tiles:
-            star_poly = kaplan_star_generator(poly)
-            next_tiles.append(star_poly)
-        new_layer = tilings.Tiling(step_x=tiling.step_x, step_y=tiling.step_y, unique_tiles=next_tiles, tiling_instructions=tiling.tiling_instructions)
-        layers.append(new_layer)
-        source_tiles = next_tiles
-    star_tiling = tilings.LayeredTiling(step_x=tiling.step_x, step_y=tiling.step_y, unique_tiles=layers[0].unique_tiles, tiling_instructions=tiling.tiling_instructions, additional_layers=layers[1:])
+    getcontext().prec = 28 
 
     # Rendering
-    x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / X_GRID_RANGE), Decimal(VIEW_Y_GRID_RANGE / Y_GRID_RANGE)
     resolution = (800, 800)
     _ = pygame.init()
     pygame.display.set_caption("Islamic Star Pattern Generator")
@@ -222,6 +200,9 @@ def main():
         1.0, -1.0, 1.0, 1.0,
     ]))
     shader_program = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+
+    command_worker = cp.CommandPromptWorker()
+    command_worker.start()
 
     is_running = True
     is_fullscreen = False
@@ -245,11 +226,36 @@ def main():
                     ctx.viewport = (0, 0, resolution[0], resolution[1])
                     is_fullscreen = not is_fullscreen
 
-        sx = resolution[0] / X_GRID_RANGE
-        sy = resolution[1] / Y_GRID_RANGE
+        if command_worker.queue.empty():
+            continue
+
+        params = command_worker.queue.get()
+        tiling = tilings.regular_hexagon_tiling()
+        source_tiles = tiling.unique_tiles
+        layers: list[tilings.Tiling] = []
+        for s in range(0, params.steps):
+            next_tiles: list[gt.Polygon] = []
+            for poly in source_tiles:
+                star_poly = kaplan_star_generator(poly, params)
+                next_tiles.append(star_poly)
+            new_layer = tilings.Tiling(step_x=tiling.step_x,
+                                       step_y=tiling.step_y,
+                                       unique_tiles=next_tiles,
+                                       tiling_instructions=tiling.tiling_instructions)
+            layers.append(new_layer)
+            source_tiles = next_tiles
+        star_tiling = tilings.LayeredTiling(step_x=tiling.step_x,
+                                            step_y=tiling.step_y,
+                                            unique_tiles=layers[0].unique_tiles,
+                                            tiling_instructions=tiling.tiling_instructions,
+                                            additional_layers=layers[1:])
+        x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / params.x_grid_range), Decimal(VIEW_Y_GRID_RANGE / params.y_grid_range)
+
+        sx = resolution[0] / params.x_grid_range
+        sy = resolution[1] / params.y_grid_range
         segments: list[tuple[float, float, float, float]] = []
         for t in [star_tiling] + star_tiling.additional_layers:
-            for poly in t.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
+            for poly in t.generate_tiling(params.x_grid_range, params.y_grid_range):
                 assert isinstance(poly, gt.StarPolygon)
                 segments += [
                     (
@@ -283,7 +289,9 @@ def main():
 
         pygame.display.flip()
         _ = clock.tick(30)
+
     pygame.quit()
+    command_worker.stop()
 
     return
     with cairo.SVGSurface("output.svg", VIEW_X_GRID_RANGE, VIEW_Y_GRID_RANGE) as surface:
