@@ -79,8 +79,7 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
         ray1_encounters = encountered_rays.get(intersection.ray1, 0)
         ray2_encounters = encountered_rays.get(intersection.ray2, 0)
 
-        if ray1_encounters == params.intersections or ray2_encounters == params.intersections:
-            continue
+        if ray1_encounters == params.intersections or ray2_encounters == params.intersections: continue
 
         try:
             ray1_intersection_slope = (intersection.point.y - intersection.ray1.origin.y) / (intersection.point.x - intersection.ray1.origin.x)
@@ -230,7 +229,7 @@ def main():
             continue
 
         params = command_worker.queue.get()
-        tiling = tilings.regular_hexagon_tiling()
+        tiling = params.tiling()
         source_tiles = tiling.unique_tiles
         layers: list[tilings.Tiling] = []
         for s in range(0, params.steps):
@@ -250,13 +249,47 @@ def main():
                                             tiling_instructions=tiling.tiling_instructions,
                                             additional_layers=layers[1:])
         x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / params.x_grid_range), Decimal(VIEW_Y_GRID_RANGE / params.y_grid_range)
-
         sx = resolution[0] / params.x_grid_range
         sy = resolution[1] / params.y_grid_range
         segments: list[tuple[float, float, float, float]] = []
+
+        ctx.clear(1.0, 1.0, 1.0)
         for t in [star_tiling] + star_tiling.additional_layers:
             for poly in t.generate_tiling(params.x_grid_range, params.y_grid_range):
                 assert isinstance(poly, gt.StarPolygon)
+                if params.show_stars:
+                    segments += [
+                        (
+                            float(segment.start.x) * sx,
+                            float(segment.start.y) * sy,
+                            float(segment.end.x) * sx,
+                            float(segment.end.y) * sy,
+                        )
+                        for segment in poly.segments]
+                if params.show_rays:
+                    for ray in poly.rays:
+                        normalized_direction = ray.direction.normalize()
+                        ray_end = ray.origin + (normalized_direction * Decimal(0.30))
+                        segments.append(
+                                (
+                                    float(ray.origin.x) * sx,
+                                    float(ray.origin.y) * sy,
+                                    float(ray_end.x) * sx,
+                                    float(ray_end.y) * sy,
+                                )
+                            )
+                shader_program["uResolution"] = resolution
+                shader_program["uThickness"] = 2.0
+                shader_program["uColor"] = (0.0, 0.0, 0.0, 1.0)
+
+        if params.show_underlying_tiling:
+            RED = (1.0, 0.0, 0.0, 1.0)
+            BLUE = (0.0, 0.0, 1.0, 1.0)
+            current_color = RED
+            for tile in tiling.generate_tiling(params.x_grid_range, params.y_grid_range):
+                # Alternate per tile to make
+                # debugging easier
+                current_color = RED if current_color == BLUE else BLUE
                 segments += [
                     (
                         float(segment.start.x) * sx,
@@ -264,18 +297,16 @@ def main():
                         float(segment.end.x) * sx,
                         float(segment.end.y) * sy,
                     )
-                    for segment in poly.segments]
-
+                    for segment in tile.segments]
                 shader_program["uResolution"] = resolution
-                shader_program["uThickness"] = 3.0
-                shader_program["uColor"] = (0.0, 0.0, 0.0, 1.0)
+                shader_program["uThickness"] = 2.0
+                shader_program["uColor"] = current_color
 
         segments_array = np.asarray(segments, dtype="f4")
         num_segments = len(segments_array)
         if not num_segments:
             continue
 
-        ctx.clear(1.0, 1.0, 1.0)
         instance_vbo = ctx.buffer(reserve=num_segments * 4 * 4)
         render_object = ctx.vertex_array(
                         shader_program,
