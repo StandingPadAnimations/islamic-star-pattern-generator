@@ -6,6 +6,7 @@ import math
 import queue
 import threading
 from typing import override
+import shlex
 
 from . import tilings
 
@@ -51,7 +52,7 @@ class CommandPromptWorker(threading.Thread):
             # unless prompted to by the user.
             if self.last_parameters.save_svg:
                 self.last_parameters.save_svg = False
-            split_command = command.split()
+            split_command = shlex.split(command)
             match split_command[0]:
                 case 'tiling' | 't' if len(split_command) == 2:
                     self.last_parameters.tiling = TILINGS[split_command[1]]
