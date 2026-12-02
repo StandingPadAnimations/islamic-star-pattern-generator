@@ -75,11 +75,19 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
     star_segments: list[tuple[gt.Segment, bool]] = []
     star_points: list[gt.Vector2] = []
     encountered_rays: dict[gt.Ray, int] = {}
+    exhausted_rays: set[gt.Ray] = set()
     for intersection in intersections:
-        ray1_encounters = encountered_rays.get(intersection.ray1, 0)
-        ray2_encounters = encountered_rays.get(intersection.ray2, 0)
+        # There are two pairs of ray
+        # per side, so if the set of
+        # exhausted rays is 2 * number
+        # of sides, that indicates we
+        # have processed all possible
+        # intersections.
+        if len(exhausted_rays) == 2*n:
+            break
 
-        if ray1_encounters == params.intersections or ray2_encounters == params.intersections: continue
+        if intersection.ray1 in exhausted_rays or intersection.ray2 in exhausted_rays:
+            continue
 
         try:
             ray1_intersection_slope = (intersection.point.y - intersection.ray1.origin.y) / (intersection.point.x - intersection.ray1.origin.x)
@@ -120,8 +128,15 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
                 star_segments.append((gt.Segment(intersection.ray2.origin, point), False))
                 star_segments.append((gt.Segment(point, intersection.point), True))
 
-        encountered_rays[intersection.ray1] = ray1_encounters + 1
-        encountered_rays[intersection.ray2] = ray2_encounters + 1
+        ray1_encounters = encountered_rays.get(intersection.ray1, 0) + 1
+        ray2_encounters = encountered_rays.get(intersection.ray2, 0) + 1
+        encountered_rays[intersection.ray1] = ray1_encounters
+        encountered_rays[intersection.ray2] = ray2_encounters
+
+        if ray1_encounters == params.intersections:
+            exhausted_rays.add(intersection.ray1)
+        if ray2_encounters == params.intersections:
+            exhausted_rays.add(intersection.ray2)
 
     star_segments_in_polygon = [s for s, is_p in star_segments if is_p]
     star_segments_not_in_polygon = [s for s, _ in star_segments]
