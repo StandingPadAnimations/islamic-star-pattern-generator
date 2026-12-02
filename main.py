@@ -137,14 +137,17 @@ layout (location = 1) in vec2 in_texcoord;
 
 layout (location = 2) in vec2 aP0;
 layout (location = 3) in vec2 aP1;
+layout (location = 4) in vec4 aColor;
 
 uniform vec2 uResolution;
 uniform float uThickness;
 
 out vec2 vUV;
+out vec4 vColor;
 
 void main() {
     vUV = in_texcoord;
+    vColor = aColor;
 
     vec2 dir = aP1 - aP0;
     float len = length(dir);
@@ -163,7 +166,7 @@ FRAGMENT_SHADER="""
 #version 330 core
 
 in vec2 vUV;
-uniform vec4 uColor;
+in vec4 vColor;
 
 out vec4 FragColor;
 
@@ -173,7 +176,7 @@ void main() {
     float alpha = 1.0 - smoothstep(1.0 - delta, 1.0, dist);
 
     if (alpha <= 0.0) discard;
-    FragColor = vec4(uColor.rgb, uColor.a * alpha);;
+    FragColor = vec4(vColor.rgb, vColor.a * alpha);;
 }
 """
 
@@ -251,9 +254,12 @@ def main():
         x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / params.x_grid_range), Decimal(VIEW_Y_GRID_RANGE / params.y_grid_range)
         sx = resolution[0] / params.x_grid_range
         sy = resolution[1] / params.y_grid_range
-        segments: list[tuple[float, float, float, float]] = []
+        segments: list[tuple[float, float, float, float, float, float, float, float]] = []
 
         ctx.clear(1.0, 1.0, 1.0)
+        RED = (1.0, 0.0, 0.0, 1.0)
+        BLUE = (0.0, 0.0, 1.0, 1.0)
+        current_color = RED
         for t in [star_tiling] + star_tiling.additional_layers:
             for poly in t.generate_tiling(params.x_grid_range, params.y_grid_range):
                 assert isinstance(poly, gt.StarPolygon)
@@ -264,6 +270,7 @@ def main():
                             float(segment.start.y) * sy,
                             float(segment.end.x) * sx,
                             float(segment.end.y) * sy,
+                            *(0.0, 0.0, 0.0, 1.0)
                         )
                         for segment in poly.segments]
                 if params.show_rays:
@@ -276,16 +283,14 @@ def main():
                                     float(ray.origin.y) * sy,
                                     float(ray_end.x) * sx,
                                     float(ray_end.y) * sy,
+                                    *current_color
                                 )
                             )
+                        current_color = RED if current_color == BLUE else BLUE
                 shader_program["uResolution"] = resolution
                 shader_program["uThickness"] = 2.0
-                shader_program["uColor"] = (0.0, 0.0, 0.0, 1.0)
 
         if params.show_underlying_tiling:
-            RED = (1.0, 0.0, 0.0, 1.0)
-            BLUE = (0.0, 0.0, 1.0, 1.0)
-            current_color = RED
             for tile in tiling.generate_tiling(params.x_grid_range, params.y_grid_range):
                 # Alternate per tile to make
                 # debugging easier
@@ -296,27 +301,28 @@ def main():
                         float(segment.start.y) * sy,
                         float(segment.end.x) * sx,
                         float(segment.end.y) * sy,
+                        *current_color
                     )
                     for segment in tile.segments]
                 shader_program["uResolution"] = resolution
                 shader_program["uThickness"] = 2.0
-                shader_program["uColor"] = current_color
 
         segments_array = np.asarray(segments, dtype="f4")
         num_segments = len(segments_array)
         if not num_segments:
             continue
 
-        instance_vbo = ctx.buffer(reserve=num_segments * 4 * 4)
+        instance_vbo = ctx.buffer(segments_array.tobytes())
         render_object = ctx.vertex_array(
                         shader_program,
                         [
                             (quad_buffer, '2f 2f', 'in_vert', 'in_texcoord'),
-                            (instance_vbo, "2f 2f/i", "aP0", "aP1")
+                            (instance_vbo, "2f 2f 4f/i", "aP0", "aP1", "aColor")
                         ]
                     )
-        instance_vbo.write(segments_array.tobytes())
         render_object.render(moderngl.TRIANGLE_STRIP, vertices=4, instances=num_segments)
+        render_object.release()
+        instance_vbo.release()
 
         pygame.display.flip()
         _ = clock.tick(30)
