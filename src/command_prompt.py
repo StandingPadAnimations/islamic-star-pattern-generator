@@ -5,7 +5,6 @@ from decimal import Decimal
 import math
 import queue
 import threading
-from typing import override
 import shlex
 
 from . import tilings
@@ -31,22 +30,26 @@ class Parameters:
     show_underlying_tiling: bool = False
     save_svg: bool = False
 
-class CommandPromptWorker(threading.Thread):
+class CommandPromptWorker:
     def __init__(self) -> None:
-        super().__init__()
         self.queue: queue.Queue[Parameters] = queue.Queue()
         self.stop_event: threading.Event = threading.Event()
         self.last_parameters: Parameters = Parameters()
+        self.thread: threading.Thread | None = None
 
         # Copy to avoid race conditions.
         self.queue.put(copy.copy(self.last_parameters))
 
     def stop(self) -> None:
         self.stop_event.set()
-        self.join()
+        if self.thread:
+            self.thread.join()
 
-    @override
-    def run(self) -> None:
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.command_loop)
+        self.thread.start()
+
+    def command_loop(self) -> None:
         while not self.stop_event.is_set() and (command := input("> ").strip()):
             # Don't be constantly saving SVGs
             # unless prompted to by the user.
@@ -56,7 +59,7 @@ class CommandPromptWorker(threading.Thread):
             match split_command:
                 case ['tiling' | 't', tiling] if tiling in TILINGS:
                     self.last_parameters.tiling = TILINGS[tiling]
-                case ['angle' | 'a', 'degress' | 'd', degrees] | ['ad', degrees]:
+                case ['angle' | 'a', 'degrees' | 'd', degrees] | ['ad', degrees]:
                     angle = math.radians(Decimal(degrees))
                     self.last_parameters.contact_angle_radians = Decimal(angle)
                 case ['delta' | 'd', delta]:
