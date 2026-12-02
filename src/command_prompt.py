@@ -53,59 +53,40 @@ class CommandPromptWorker(threading.Thread):
             if self.last_parameters.save_svg:
                 self.last_parameters.save_svg = False
             split_command = shlex.split(command)
-            match split_command[0]:
-                case 'tiling' | 't' if len(split_command) == 2:
-                    self.last_parameters.tiling = TILINGS[split_command[1]]
-                case 'angle' | 'a' if len(split_command) == 3:
-                    if split_command[1] == 'degrees' or split_command[1] == 'd':
-                        angle = math.radians(Decimal(split_command[2]))
-                        self.last_parameters.contact_angle_radians = Decimal(angle)
-                    else:
-                        print("Invalid angle command")
-                        continue
-                case 'ad' if len(split_command) == 2:
-                    angle = math.radians(Decimal(split_command[1]))
+            match split_command:
+                case ['tiling' | 't', tiling] if tiling in TILINGS:
+                    self.last_parameters.tiling = TILINGS[tiling]
+                case ['angle' | 'a', 'degress' | 'd', degrees] | ['ad', degrees]:
+                    angle = math.radians(Decimal(degrees))
                     self.last_parameters.contact_angle_radians = Decimal(angle)
-                case 'delta' | 'd' if len(split_command) == 2:
-                    self.last_parameters.delta = Decimal(split_command[1])
-                case 'steps' | 's' if len(split_command) == 2:
+                case ['delta' | 'd', delta]:
+                    self.last_parameters.delta = Decimal(delta)
+                case ['steps' | 's', steps]:
                     try:
-                        self.last_parameters.steps = int(split_command[1])
+                        self.last_parameters.steps = int(steps)
                     except ValueError:
                         print("Invalid steps command")
                         continue
-                case 'intersections' | 'i' if len(split_command) == 2:
+                case ['intersections' | 'i', intersections]:
                     try:
-                        self.last_parameters.intersections = int(split_command[1])
+                        self.last_parameters.intersections = int(intersections)
                     except ValueError:
                         print("Invalid intersections command")
                         continue
-                case 'range' | 'ra' if len(split_command) == 3:
+                case ['range' | 'ra', x_range, y_range]:
                     try:
-                        self.last_parameters.x_grid_range = int(split_command[1])
-                        self.last_parameters.y_grid_range = int(split_command[2])
+                        self.last_parameters.x_grid_range = int(x_range)
+                        self.last_parameters.y_grid_range = int(y_range)
                     except ValueError:
                         print("Invalid range command")
-                case 'view' | 'v' if len(split_command) == 2:
-                    match split_command[1]:
-                        case 'stars' | 's':
-                            self.last_parameters.show_stars = not self.last_parameters.show_stars
-                        case 'tiles' | 't':
-                            self.last_parameters.show_underlying_tiling = not self.last_parameters.show_underlying_tiling
-                        case 'rays' | 'r':
-                            self.last_parameters.show_rays = not self.last_parameters.show_rays
-                        case _:
-                            print("Invalid view command")
-                case 'vs':
+                case ['view' | 'v', 'stars' | 's'] | ['vs']:
                     self.last_parameters.show_stars = not self.last_parameters.show_stars
-                case 'vt':
+                case ['view' | 'v', 'tiles' | 't'] | ['vt']:
                     self.last_parameters.show_underlying_tiling = not self.last_parameters.show_underlying_tiling
-                case 'vr':
+                case ['view' | 'v', 'rays' | 'r'] | ['vr']:
                     self.last_parameters.show_rays = not self.last_parameters.show_rays
-                case 'reset' | 're' if len(split_command) == 1:
+                case ['reset' | 're']:
                     self.last_parameters = Parameters()
-                case 'exit' | 'quit' | 'q' if len(split_command) == 1:
-                    break
                 case _:
                     print("Invalid command")
                     continue
