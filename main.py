@@ -139,8 +139,8 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
             exhausted_rays.add(intersection.ray2)
 
     star_segments_in_polygon = [s for s, is_p in star_segments if is_p]
-    star_segments_not_in_polygon = [s for s, _ in star_segments]
-    return gt.StarPolygon(star_points, star_segments_in_polygon, star_segments_not_in_polygon, [r for ray_pair in rays for r in ray_pair])
+    all_star_segments = [s for s, _ in star_segments]
+    return gt.StarPolygon(star_points, star_segments_in_polygon, all_star_segments, [r for ray_pair in rays for r in ray_pair])
 
 
 FLAGS = pygame.OPENGL | pygame.DOUBLEBUF
@@ -287,7 +287,7 @@ def main():
                             float(segment.end.y) * sy,
                             *(0.0, 0.0, 0.0, 1.0)
                         )
-                        for segment in poly.segments]
+                        for segment in poly.purely_visible_segments]
                 if params.show_rays:
                     for ray in poly.rays:
                         normalized_direction = ray.direction.normalize()
