@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import copy
 from dataclasses import dataclass
 from decimal import Decimal
 import math
@@ -35,7 +36,9 @@ class CommandPromptWorker(threading.Thread):
         self.queue: queue.Queue[Parameters] = queue.Queue()
         self.stop_event: threading.Event = threading.Event()
         self.last_parameters: Parameters = Parameters()
-        self.queue.put(self.last_parameters)
+
+        # Copy to avoid race conditions.
+        self.queue.put(copy.copy(self.last_parameters))
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -104,5 +107,7 @@ class CommandPromptWorker(threading.Thread):
                     break
                 case _:
                     print("Invalid command")
-                    continue 
-            self.queue.put(self.last_parameters)
+                    continue
+
+            # Copy to avoid race conditions.
+            self.queue.put(copy.copy(self.last_parameters))
