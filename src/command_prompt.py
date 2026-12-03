@@ -8,6 +8,7 @@ from pathlib import Path
 import queue
 import shlex
 import threading
+import time
 
 from . import tilings
 
@@ -83,6 +84,19 @@ class CommandPromptWorker:
                     angle = math.radians(Decimal(degrees))
                     self.last_parameters.contact_angle_radians = Decimal(angle)
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
+                case ['angle' | 'a', 'degrees' | 'd', 'range' | 'ra', start_degrees, end_degrees] | ['adr', start_degrees, end_degrees]:
+                    try:
+                        start_degrees_i = int(start_degrees)
+                        end_degrees_i = int(end_degrees)
+                    except ValueError:
+                        print("Invalid degrees command")
+                        continue
+                    for a in range(start_degrees_i, end_degrees_i+5, 5):
+                        print(f"Angle: {a} degrees") # TODO: Show this in the UI
+                        angle = math.radians(Decimal(a))
+                        self.last_parameters.contact_angle_radians = Decimal(angle)
+                        self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
+                        time.sleep(0.5)
                 case ['delta' | 'd', delta]:
                     self.last_parameters.delta = Decimal(delta)
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
