@@ -223,6 +223,10 @@ def main():
 
     is_running = True
     is_fullscreen = False
+    underlying_tiling: tilings.Tiling | None = None
+    star_tiling: tilings.LayeredTiling | None = None
+    render_range: tuple[int, int] = (10, 10)
+    enabled_views: set[cp.View] = {cp.View.STARS}
     while is_running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -246,39 +250,52 @@ def main():
         if command_worker.queue.empty():
             continue
 
-        params = command_worker.queue.get()
-        tiling = params.tiling()
-        source_tiles = tiling.unique_tiles
-        layers: list[tilings.Tiling] = []
-        for s in range(0, params.steps):
-            next_tiles: list[gt.Polygon] = []
-            for poly in source_tiles:
-                star_poly = kaplan_star_generator(poly, params)
-                next_tiles.append(star_poly)
-            new_layer = tilings.Tiling(step_x=tiling.step_x,
-                                       step_y=tiling.step_y,
-                                       unique_tiles=next_tiles,
-                                       tiling_instructions=tiling.tiling_instructions)
-            layers.append(new_layer)
-            source_tiles = next_tiles
-        star_tiling = tilings.LayeredTiling(step_x=tiling.step_x,
-                                            step_y=tiling.step_y,
-                                            unique_tiles=layers[0].unique_tiles,
-                                            tiling_instructions=tiling.tiling_instructions,
-                                            additional_layers=layers[1:])
-        x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / params.x_grid_range), Decimal(VIEW_Y_GRID_RANGE / params.y_grid_range)
-        sx = resolution[0] / params.x_grid_range
-        sy = resolution[1] / params.y_grid_range
-        segments: list[tuple[float, float, float, float, float, float, float, float]] = []
+        command = command_worker.queue.get()
+        match command:
+            case cp.GenerateTilingCommand(params):
+                underlying_tiling = params.tiling()
+                source_tiles = underlying_tiling.unique_tiles
+                layers: list[tilings.Tiling] = []
+                for s in range(0, params.steps):
+                    next_tiles: list[gt.Polygon] = []
+                    for poly in source_tiles:
+                        star_poly = kaplan_star_generator(poly, params)
+                        next_tiles.append(star_poly)
+                    new_layer = tilings.Tiling(step_x=underlying_tiling.step_x,
+                                               step_y=underlying_tiling.step_y,
+                                               unique_tiles=next_tiles,
+                                               tiling_instructions=underlying_tiling.tiling_instructions)
+                    layers.append(new_layer)
+                    source_tiles = next_tiles
+                star_tiling = tilings.LayeredTiling(step_x=underlying_tiling.step_x,
+                                                    step_y=underlying_tiling.step_y,
+                                                    unique_tiles=layers[0].unique_tiles,
+                                                    tiling_instructions=underlying_tiling.tiling_instructions,
+                                                    additional_layers=layers[1:])
+                render_range = (params.x_grid_range, params.y_grid_range)
+            case cp.SaveSVGCommand(path):
+                # TODO: Move SVG code here
+                pass
+            case cp.EnableView(view):
+                enabled_views.add(view)
+            case cp.DisableView(view):
+                enabled_views.remove(view)
 
+        if not star_tiling:
+            continue
+
+        x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / render_range[0]), Decimal(VIEW_Y_GRID_RANGE / render_range[1])
+        sx = resolution[0] / render_range[0]
+        sy = resolution[1] / render_range[1]
         ctx.clear(1.0, 1.0, 1.0)
         RED = (1.0, 0.0, 0.0, 1.0)
         BLUE = (0.0, 0.0, 1.0, 1.0)
         current_color = RED
+        segments: list[tuple[float, float, float, float, float, float, float, float]] = []
         for t in [star_tiling] + star_tiling.additional_layers:
-            for poly in t.generate_tiling(params.x_grid_range, params.y_grid_range):
+            for poly in t.generate_tiling(*render_range):
                 assert isinstance(poly, gt.StarPolygon)
-                if params.show_stars:
+                if cp.View.STARS in enabled_views:
                     segments += [
                         (
                             float(segment.start.x) * sx,
@@ -288,7 +305,7 @@ def main():
                             *(0.0, 0.0, 0.0, 1.0)
                         )
                         for segment in poly.purely_visible_segments]
-                if params.show_rays:
+                if cp.View.RAYS in enabled_views:
                     for ray in poly.rays:
                         normalized_direction = ray.direction.normalize()
                         ray_end = ray.origin + (normalized_direction * Decimal(0.30))
@@ -305,8 +322,8 @@ def main():
                 shader_program["uResolution"] = resolution
                 shader_program["uThickness"] = 2.0
 
-        if params.show_underlying_tiling:
-            for tile in tiling.generate_tiling(params.x_grid_range, params.y_grid_range):
+        if cp.View.TILING in enabled_views and underlying_tiling:
+            for tile in underlying_tiling.generate_tiling(*render_range):
                 # Alternate per tile to make
                 # debugging easier
                 current_color = RED if current_color == BLUE else BLUE
