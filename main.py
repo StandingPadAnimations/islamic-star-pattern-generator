@@ -4,7 +4,6 @@ from decimal import Decimal, DivisionByZero, InvalidOperation, getcontext
 import itertools
 import math
 
-import cairo
 import pygame
 import moderngl
 import numpy as np
@@ -363,59 +362,6 @@ def main():
     command_worker.stop()
 
     return
-    with cairo.SVGSurface("output.svg", VIEW_X_GRID_RANGE, VIEW_Y_GRID_RANGE) as surface:
-        context = cairo.Context(surface)
-        context.set_line_width(0.5)
-
-        # Debug, see source tilings
-        RED = (1, 0, 0)
-        BLUE = (0, 0, 1)
-        current_color = RED
-        for tile in tiling.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
-            continue
-            # Alternate per tile to make
-            # debugging easier
-            current_color = RED if current_color == BLUE else BLUE
-            context.set_source_rgb(*current_color)
-            for segment in tile.segments:
-                start_x = float(segment.start.x * x_scale_factor)
-                start_y = float(VIEW_Y_GRID_RANGE - (segment.start.y * y_scale_factor))
-                end_x = float(segment.end.x * x_scale_factor)
-                end_y = float(VIEW_Y_GRID_RANGE - (segment.end.y * y_scale_factor))
-                context.move_to(start_x, start_y)
-                context.line_to(end_x, end_y)
-                context.stroke()
-
-        for t in [star_tiling] + star_tiling.additional_layers:
-            for poly in t.generate_tiling(X_GRID_RANGE, Y_GRID_RANGE):
-                assert isinstance(poly, gt.StarPolygon)
-                context.set_source_rgb(0, 0, 0)
-                for segment in poly.segments + poly.purely_visible_segments:
-                    # We have to flip the Y-coordinates for SVG
-                    start_x = float(segment.start.x * x_scale_factor)
-                    start_y = float(VIEW_Y_GRID_RANGE - (segment.start.y * y_scale_factor))
-                    end_x = float(segment.end.x * x_scale_factor)
-                    end_y = float(VIEW_Y_GRID_RANGE - (segment.end.y * y_scale_factor))
-
-                    context.move_to(start_x, start_y)
-                    context.line_to(end_x, end_y)
-                    context.stroke()
-                continue
-
-                for ray in poly.rays:
-                    current_color = RED if current_color == BLUE else BLUE
-                    context.set_source_rgb(*current_color)
-                    normalized_direction = ray.direction.normalize()
-                    ray_end = ray.origin + (normalized_direction * Decimal(0.25))
-                    start_x = float(ray.origin.x * x_scale_factor)
-                    start_y = float(VIEW_Y_GRID_RANGE - (ray.origin.y * y_scale_factor))
-                    end_x = float(ray_end.x * x_scale_factor)
-                    end_y = float(VIEW_Y_GRID_RANGE - (ray_end.y * y_scale_factor))
-
-                    context.move_to(start_x, start_y)
-                    context.line_to(end_x, end_y)
-                    context.stroke()
-
 
 if __name__ == "__main__":
     main()

@@ -100,7 +100,7 @@ class CommandPromptWorker:
                 case ['delta' | 'd', delta]:
                     self.last_parameters.delta = Decimal(delta)
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
-                case ['steps' | 's', steps]:
+                case ['steps' | 'st', steps]:
                     try:
                         self.last_parameters.steps = int(steps)
                     except ValueError:
@@ -144,6 +144,8 @@ class CommandPromptWorker:
                         self.enabled_views.add(View.RAYS)
                 case ['reset' | 're']:
                     self.last_parameters = Parameters()
+                case ['save' | 's', filename]:
+                    self.queue.put(SaveSVGCommand(Path(filename)))
                 case _:
                     print("Invalid command")
                     continue
