@@ -144,6 +144,7 @@ class CommandPromptWorker:
                         self.enabled_views.add(View.RAYS)
                 case ['reset' | 're']:
                     self.last_parameters = Parameters()
+                    self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
                 case ['save' | 's', filename]:
                     self.queue.put(SaveSVGCommand(Path(filename)))
                 case _:
