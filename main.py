@@ -42,13 +42,16 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
         segment = polygon.segments[i]
         midpoint = segment.midpoint()
 
-        edge_dir = ct.normalize((segment.end - segment.start))
+        edge_vec = segment.end - segment.start
+        edge_dir = ct.normalize(edge_vec)
+        edge_len = ct.magnitude(edge_vec)
         origin_a = midpoint - (edge_dir * params.delta)
         origin_b = midpoint + (edge_dir * params.delta)
 
         # Rotate by 90 degrees to get the normal
         inward_normal = ct.direction_vector(edge_dir[1], -edge_dir[0])
-        if not polygon.in_bounds(midpoint + inward_normal * 0.01):
+        eps = 1e-5
+        if not polygon.in_bounds(midpoint + inward_normal * (eps * edge_len)):
             inward_normal = ct.direction_vector(-edge_dir[1], edge_dir[0])
 
         direction_a = (edge_dir * cos_of_angle) + (inward_normal * sin_of_angle)
