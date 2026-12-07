@@ -1,7 +1,6 @@
 from collections.abc import Callable
 import copy
 from dataclasses import dataclass
-from decimal import Decimal
 import enum
 import math
 from pathlib import Path
@@ -25,8 +24,8 @@ class Command:
 @dataclass
 class Parameters:
     tiling: Callable[[], tilings.Tiling] = TILINGS["regular_square"]
-    contact_angle_radians: Decimal = Decimal(math.radians(40))
-    delta: Decimal = Decimal('0.0')
+    contact_angle_radians: float = math.radians(40)
+    delta: float = 0.0
     steps: int = 1
     intersections: int = 1
     x_grid_range: int = 10
@@ -81,8 +80,10 @@ class CommandPromptWorker:
                     self.last_parameters.tiling = TILINGS[tiling]
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
                 case ['angle' | 'a', 'degrees' | 'd', degrees] | ['ad', degrees]:
-                    angle = math.radians(Decimal(degrees))
-                    self.last_parameters.contact_angle_radians = Decimal(angle)
+                    try:
+                        self.last_parameters.contact_angle_radians = math.radians(float(degrees))
+                    except ValueError:
+                        print("Invalid angle command")
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
                 case ['angle' | 'a', 'degrees' | 'd', 'range' | 'ra', start_degrees, end_degrees] | ['adr', start_degrees, end_degrees]:
                     try:
@@ -93,12 +94,17 @@ class CommandPromptWorker:
                         continue
                     for a in range(start_degrees_i, end_degrees_i+5, 5):
                         print(f"Angle: {a} degrees") # TODO: Show this in the UI
-                        angle = math.radians(Decimal(a))
-                        self.last_parameters.contact_angle_radians = Decimal(angle)
+                        try:
+                            self.last_parameters.contact_angle_radians = math.radians(a)
+                        except:
+                            print("Invalid angle command")
                         self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
                         time.sleep(0.5)
                 case ['delta' | 'd', delta]:
-                    self.last_parameters.delta = Decimal(delta)
+                    try:
+                        self.last_parameters.delta = float(delta)
+                    except ValueError:
+                        print("Invalid delta command")
                     self.queue.put(GenerateTilingCommand(copy.copy(self.last_parameters)))
                 case ['steps' | 'st', steps]:
                     try:

@@ -1,6 +1,5 @@
 import array
 from dataclasses import dataclass
-from decimal import Decimal, DivisionByZero, InvalidOperation, getcontext
 import itertools
 import math
 
@@ -8,9 +7,10 @@ import pygame
 import moderngl
 import numpy as np
 
-from src import tilings
-from src import geometry_types as gt
+from src import core_types as ct
 from src import command_prompt as cp
+from src import geometry_types as gt
+from src import tilings
 
 ZOOM_OUT = 2
 
@@ -21,8 +21,8 @@ VIEW_Y_GRID_RANGE = 1000
 class RayIntersection:
     ray1: gt.Ray
     ray2: gt.Ray
-    point: gt.Vector2
-    cost: Decimal
+    point: ct.Vector2H
+    cost: float
     ray1_sibling: gt.Ray
     ray2_sibling: gt.Ray
 
@@ -32,21 +32,25 @@ class RayIntersection:
 def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.StarPolygon:
     n = len(polygon.segments)
     rays: list[tuple[gt.Ray, gt.Ray]] = []
+
+    # Not used until later,
+    # but we can avoid recomputing
+    # them for each side.
+    sin_of_angle = math.sin(params.contact_angle_radians)
+    cos_of_angle = math.cos(params.contact_angle_radians)
     for i in range(n):
         segment = polygon.segments[i]
         midpoint = segment.midpoint()
 
-        edge_dir = (segment.end - segment.start).normalize()
+        edge_dir = ct.normalize((segment.end - segment.start))
         origin_a = midpoint - (edge_dir * params.delta)
         origin_b = midpoint + (edge_dir * params.delta)
 
         # Rotate by 90 degrees to get the normal
-        inward_normal = gt.Vector2(edge_dir.y, -edge_dir.x, Decimal(0))
-        if not polygon.in_bounds(midpoint + inward_normal * Decimal(0.01)):
-            inward_normal = gt.Vector2(-edge_dir.y, edge_dir.x, Decimal(0))
+        inward_normal = ct.direction_vector(edge_dir[1], -edge_dir[0])
+        if not polygon.in_bounds(midpoint + inward_normal * 0.01):
+            inward_normal = ct.direction_vector(-edge_dir[1], edge_dir[0])
 
-        sin_of_angle = Decimal(math.sin(params.contact_angle_radians))
-        cos_of_angle = Decimal(math.cos(params.contact_angle_radians))
         direction_a = (edge_dir * cos_of_angle) + (inward_normal * sin_of_angle)
         direction_b = (edge_dir * -cos_of_angle) + (inward_normal * sin_of_angle)
 
@@ -72,7 +76,7 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
 
     intersections.sort(key=lambda x: x.cost)
     star_segments: list[tuple[gt.Segment, bool]] = []
-    star_points: list[gt.Vector2] = []
+    star_points: list[ct.Vector2H] = []
     encountered_rays: dict[gt.Ray, int] = {}
     exhausted_rays: set[gt.Ray] = set()
     for intersection in intersections:
@@ -89,12 +93,12 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
             continue
 
         try:
-            ray1_intersection_slope = (intersection.point.y - intersection.ray1.origin.y) / (intersection.point.x - intersection.ray1.origin.x)
-        except (DivisionByZero, InvalidOperation):
+            ray1_intersection_slope = (intersection.point[1] - intersection.ray1.origin[1]) / (intersection.point[0] - intersection.ray1.origin[0])
+        except Exception:
             ray1_intersection_slope = 0
         try:
-            ray2_intersection_slope = (intersection.ray2.origin.y - intersection.point.y) / (intersection.ray2.origin.x - intersection.point.x)
-        except (DivisionByZero, InvalidOperation):
+            ray2_intersection_slope = (intersection.ray2.origin[1] - intersection.point[1]) / (intersection.ray2.origin[0] - intersection.point[0])
+        except Exception:
             ray2_intersection_slope = 0
 
         points_colinear = (ray1_intersection_slope == ray2_intersection_slope)
@@ -195,11 +199,6 @@ void main() {
 """
 
 def main():
-    # We use the Decimal module in the Python standard
-    # library because it has more precise floats, and
-    # avoids floating point woes.
-    getcontext().prec = 28 
-
     # Rendering
     resolution = (800, 800)
     _ = pygame.init()
@@ -283,7 +282,7 @@ def main():
         if not star_tiling:
             continue
 
-        x_scale_factor, y_scale_factor = Decimal(VIEW_X_GRID_RANGE / render_range[0]), Decimal(VIEW_Y_GRID_RANGE / render_range[1])
+        x_scale_factor, y_scale_factor = VIEW_X_GRID_RANGE / render_range[0], VIEW_Y_GRID_RANGE / render_range[1]
         sx = resolution[0] / render_range[0]
         sy = resolution[1] / render_range[1]
         ctx.clear(1.0, 1.0, 1.0)
@@ -297,23 +296,23 @@ def main():
                 if cp.View.STARS in enabled_views:
                     segments += [
                         (
-                            float(segment.start.x) * sx,
-                            float(segment.start.y) * sy,
-                            float(segment.end.x) * sx,
-                            float(segment.end.y) * sy,
+                            segment.start[0] * sx,
+                            segment.start[1] * sy,
+                            segment.end[0] * sx,
+                            segment.end[1] * sy,
                             *(0.0, 0.0, 0.0, 1.0)
                         )
                         for segment in poly.purely_visible_segments]
                 if cp.View.RAYS in enabled_views:
                     for ray in poly.rays:
-                        normalized_direction = ray.direction.normalize()
-                        ray_end = ray.origin + (normalized_direction * Decimal(0.30))
+                        normalized_direction = ct.normalize(ray.direction)
+                        ray_end = ray.origin + (normalized_direction * 0.30)
                         segments.append(
                                 (
-                                    float(ray.origin.x) * sx,
-                                    float(ray.origin.y) * sy,
-                                    float(ray_end.x) * sx,
-                                    float(ray_end.y) * sy,
+                                    ray.origin[0] * sx,
+                                    ray.origin[1] * sy,
+                                    ray_end[0] * sx,
+                                    ray_end[1] * sy,
                                     *current_color
                                 )
                             )
@@ -328,10 +327,10 @@ def main():
                 current_color = RED if current_color == BLUE else BLUE
                 segments += [
                     (
-                        float(segment.start.x) * sx,
-                        float(segment.start.y) * sy,
-                        float(segment.end.x) * sx,
-                        float(segment.end.y) * sy,
+                        segment.start[0] * sx,
+                        segment.start[1] * sy,
+                        segment.end[0] * sx,
+                        segment.end[1] * sy,
                         *current_color
                     )
                     for segment in tile.segments]
