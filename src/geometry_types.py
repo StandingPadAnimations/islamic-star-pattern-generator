@@ -50,7 +50,8 @@ class Ray:
         u = ct.cross(d, ray2.direction) / det
         v = ct.cross(d, self.direction) / det
 
-        if np.isclose(u, 0.0) or np.isclose(v, 0.0):
+        eps = 1e-9
+        if u <= eps or v <= eps:
             return
 
         cost = u + v
@@ -96,8 +97,8 @@ class Polygon:
             midpoint = segment.midpoint()
             edge_dir = ct.normalize((segment.end - segment.start))
             outward_normal = np.array([edge_dir[1], -edge_dir[0]], dtype=np.float64)
-            test_points.append(np.array([midpoint[0] + (outward_normal[0] * distance),
-                                         midpoint[1] + (outward_normal[1] * distance)], dtype=np.float64))
+            test_points.append(ct.point_vector(midpoint[0] + (outward_normal[0] * distance),
+                                               midpoint[1] + (outward_normal[1] * distance)))
         test_segments = [Segment(point, t) for t in test_points]
 
         # To check if segments intersect, we
