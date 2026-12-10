@@ -57,27 +57,31 @@ class Ray:
 class Polygon:
     vertices: npt.NDArray[np.float64]
     segments: npt.NDArray[np.float64]
-    bounds_x: tuple[float, float] = field(init=False)
-    bounds_y: tuple[float, float] = field(init=False)
-    bound_rect_segments: list[Segment] = field(init=False)
+    min_xy: npt.NDArray[np.float64] = field(init=False)
+    max_xy: npt.NDArray[np.float64] = field(init=False)
+    bound_rect_segments: npt.NDArray[np.float64] = field(init=False)
     average_center: ct.Vector2H = field(init=False)
 
     def __post_init__(self):
-        self.bounds_x = (min(p[0] for p in self.vertices), max(p[0] for p in self.vertices))
-        self.bounds_y = (min(p[1] for p in self.vertices), max(p[1] for p in self.vertices))
+        self.min_xy = np.min(self.vertices[:, :2], axis=0)
+        self.max_xy = np.max(self.vertices[:, :2], axis=0)
+
+        min_x, min_y = self.min_xy
+        max_x, max_y = self.max_xy
 
         # Segments are specifically in clockwise order,
         # so bounds checks can be simplified.
-        self.bound_rect_segments = [
-            create_segment(ct.point_vector(self.bounds_x[0], self.bounds_y[0]),
-                    ct.point_vector(self.bounds_x[1], self.bounds_y[0])),
-            create_segment(ct.point_vector(self.bounds_x[1], self.bounds_y[0]),
-                    ct.point_vector(self.bounds_x[1], self.bounds_y[1])),
-            create_segment(ct.point_vector(self.bounds_x[1], self.bounds_y[1]),
-                    ct.point_vector(self.bounds_x[0], self.bounds_y[1])),
-            create_segment(ct.point_vector(self.bounds_x[0], self.bounds_y[1]),
-                    ct.point_vector(self.bounds_x[0], self.bounds_y[0]))
-        ]
+        p0 = ct.point_vector(min_x, min_y)
+        p1 = ct.point_vector(max_x, min_y)
+        p2 = ct.point_vector(max_x, max_y)
+        p3 = ct.point_vector(min_x, max_y)
+
+        self.bound_rect_segments = np.array([
+            create_segment(p0, p1),
+            create_segment(p1, p2),
+            create_segment(p2, p3),
+            create_segment(p3, p0)
+        ])
         self.average_center = self.vertices[:, :2].mean(axis=0)
 
     def transform(self, matrix: ct.Vector2H) -> 'Polygon':
