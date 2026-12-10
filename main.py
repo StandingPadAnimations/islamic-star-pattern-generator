@@ -40,9 +40,9 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
     cos_of_angle = math.cos(params.contact_angle_radians)
     for i in range(n):
         segment = polygon.segments[i]
-        midpoint = segment.midpoint()
+        midpoint = segment[:2].mean(axis=0)
 
-        edge_vec = segment.end - segment.start
+        edge_vec = segment[1] - segment[0]
         edge_dir = ct.normalize(edge_vec)
         edge_len = ct.magnitude(edge_vec)
         origin_a = midpoint - (edge_dir * params.delta)
@@ -110,12 +110,12 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
 
         if params.delta == 0.0:
             if not points_colinear:
-                ray1_segment = gt.Segment(intersection.ray1.origin, intersection.point)
-                ray2_segment = gt.Segment(intersection.ray2.origin, intersection.point)
+                ray1_segment = gt.create_segment(intersection.ray1.origin, intersection.point)
+                ray2_segment = gt.create_segment(intersection.ray2.origin, intersection.point)
                 star_segments.append((ray1_segment, True))
                 star_segments.append((ray2_segment, True))
             else:
-                ray_segment = gt.Segment(intersection.ray1.origin, intersection.ray2.origin)
+                ray_segment = gt.create_segment(intersection.ray1.origin, intersection.ray2.origin)
                 star_segments.append((ray_segment, True))
             star_points.append(intersection.ray1.origin)
             star_points.append(intersection.ray2.origin)
@@ -125,14 +125,14 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
             if res1:
                 _, point = res1
                 star_points.append(point)
-                star_segments.append((gt.Segment(intersection.ray1.origin, point), False))
-                star_segments.append((gt.Segment(point, intersection.point), True))
+                star_segments.append((gt.create_segment(intersection.ray1.origin, point), False))
+                star_segments.append((gt.create_segment(point, intersection.point), True))
             res2 = intersection.ray2.get_intersection_with(intersection.ray2_sibling)
             if res2:
                 _, point = res2
                 star_points.append(point)
-                star_segments.append((gt.Segment(intersection.ray2.origin, point), False))
-                star_segments.append((gt.Segment(point, intersection.point), True))
+                star_segments.append((gt.create_segment(intersection.ray2.origin, point), False))
+                star_segments.append((gt.create_segment(point, intersection.point), True))
 
         ray1_encounters = encountered_rays.get(intersection.ray1, 0) + 1
         ray2_encounters = encountered_rays.get(intersection.ray2, 0) + 1
@@ -144,9 +144,9 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
         if ray2_encounters == params.intersections:
             exhausted_rays.add(intersection.ray2)
 
-    star_segments_in_polygon = [s for s, is_p in star_segments if is_p]
-    all_star_segments = [s for s, _ in star_segments]
-    return gt.StarPolygon(star_points, star_segments_in_polygon, all_star_segments, [r for ray_pair in rays for r in ray_pair])
+    star_segments_in_polygon = np.array([s for s, is_p in star_segments if is_p])
+    all_star_segments = np.array([s for s, _ in star_segments])
+    return gt.StarPolygon(np.array(star_points), star_segments_in_polygon, all_star_segments, [r for ray_pair in rays for r in ray_pair])
 
 
 FLAGS = pygame.OPENGL | pygame.DOUBLEBUF
@@ -299,10 +299,10 @@ def main():
                 if cp.View.STARS in enabled_views:
                     segments += [
                         (
-                            segment.start[0] * sx,
-                            segment.start[1] * sy,
-                            segment.end[0] * sx,
-                            segment.end[1] * sy,
+                            segment[0][0] * sx,
+                            segment[0][1] * sy,
+                            segment[1][0] * sx,
+                            segment[1][1] * sy,
                             *(0.0, 0.0, 0.0, 1.0)
                         )
                         for segment in poly.purely_visible_segments]
@@ -330,10 +330,10 @@ def main():
                 current_color = RED if current_color == BLUE else BLUE
                 segments += [
                     (
-                        segment.start[0] * sx,
-                        segment.start[1] * sy,
-                        segment.end[0] * sx,
-                        segment.end[1] * sy,
+                        segment[0][0] * sx,
+                        segment[0][1] * sy,
+                        segment[1][0] * sx,
+                        segment[1][1] * sy,
                         *current_color
                     )
                     for segment in tile.segments]

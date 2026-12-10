@@ -41,12 +41,12 @@ def regular_square_tiling() -> Tiling:
     vertex_tl = ct.point_vector(x_point, y_point+1.0)
     vertex_lr = ct.point_vector(x_point+1.0, y_point)
     vertex_tr = ct.point_vector(x_point+1.0, y_point+1.0)
-    segment_b = gt.Segment(vertex_ll, vertex_lr)
-    segment_t = gt.Segment(vertex_tl, vertex_tr)
-    segment_l = gt.Segment(vertex_ll, vertex_tl)
-    segment_r = gt.Segment(vertex_lr, vertex_tr)
-    tiling.unique_tiles.append(gt.Polygon([vertex_ll, vertex_tl, vertex_lr, vertex_tr],
-                                          [segment_b, segment_t, segment_l, segment_r]))
+    segment_b = gt.create_segment(vertex_ll, vertex_lr)
+    segment_t = gt.create_segment(vertex_tl, vertex_tr)
+    segment_l = gt.create_segment(vertex_ll, vertex_tl)
+    segment_r = gt.create_segment(vertex_lr, vertex_tr)
+    tiling.unique_tiles.append(gt.Polygon(np.array([vertex_ll, vertex_tl, vertex_lr, vertex_tr]),
+                                          np.array([segment_b, segment_t, segment_l, segment_r])))
     tiling.tiling_instructions.append(TilingInstruction(0, ct.identity_matrix()))
     return tiling
 
@@ -59,11 +59,11 @@ def right_triangle_tiling() -> Tiling:
     vertex_tl = ct.point_vector(x_point, y_point+1.0)
     vertex_lr = ct.point_vector(x_point+1.0, y_point)
 
-    segment_a = gt.Segment(vertex_ll, vertex_tl)
-    segment_b = gt.Segment(vertex_ll, vertex_lr)
-    segment_c = gt.Segment(vertex_tl, vertex_lr)
-    tiling.unique_tiles.append(gt.Polygon([vertex_ll, vertex_tl, vertex_lr],
-                                          [segment_a, segment_b, segment_c]))
+    segment_a = gt.create_segment(vertex_ll, vertex_tl)
+    segment_b = gt.create_segment(vertex_ll, vertex_lr)
+    segment_c = gt.create_segment(vertex_tl, vertex_lr)
+    tiling.unique_tiles.append(gt.Polygon(np.array([vertex_ll, vertex_tl, vertex_lr]),
+                                          np.array([segment_a, segment_b, segment_c])))
     tiling.tiling_instructions.append(TilingInstruction(0, ct.identity_matrix()))
 
     transform = ct.translate(0.5, 0.5) @ ct.mirror_y() @ ct.mirror_x() @ ct.translate(-0.5, -0.5)
@@ -78,11 +78,11 @@ def regular_triangle_tiling() -> Tiling:
     vertex_ll = ct.point_vector(x_point, y_point)
     vertex_tl = ct.point_vector(x_point, y_point+1.0)
     vertex_mr = ct.point_vector(x_point+1.0, y_point+0.5)
-    segment_a = gt.Segment(vertex_ll, vertex_tl)
-    segment_b = gt.Segment(vertex_tl, vertex_mr)
-    segment_c = gt.Segment(vertex_mr, vertex_ll)
-    tiling.unique_tiles.append(gt.Polygon([vertex_ll, vertex_tl, vertex_mr],
-                                          [segment_a, segment_b, segment_c]))
+    segment_a = gt.create_segment(vertex_ll, vertex_tl)
+    segment_b = gt.create_segment(vertex_tl, vertex_mr)
+    segment_c = gt.create_segment(vertex_mr, vertex_ll)
+    tiling.unique_tiles.append(gt.Polygon(np.array([vertex_ll, vertex_tl, vertex_mr]),
+                                          np.array([segment_a, segment_b, segment_c])))
     tiling.tiling_instructions.append(TilingInstruction(0, ct.identity_matrix()))
 
     transform = ct.translate(0.0, 0.5) @ ct.mirror_y(center=np.array([0.5, 0.5, 1.0]))
@@ -102,15 +102,15 @@ def regular_hexagon_tiling() -> Tiling:
     v5 = ct.point_vector(-0.5/2.0, -0.5*math.sqrt(3.0)/2.0)
     v6 = ct.point_vector(0.5/2.0, -0.5*math.sqrt(3.0)/2.0)
 
-    segment_1 = gt.Segment(v1, v2)
-    segment_2 = gt.Segment(v2, v3)
-    segment_3 = gt.Segment(v3, v4)
-    segment_4 = gt.Segment(v4, v5)
-    segment_5 = gt.Segment(v5, v6)
-    segment_6 = gt.Segment(v6, v1)
+    segment_1 = gt.create_segment(v1, v2)
+    segment_2 = gt.create_segment(v2, v3)
+    segment_3 = gt.create_segment(v3, v4)
+    segment_4 = gt.create_segment(v4, v5)
+    segment_5 = gt.create_segment(v5, v6)
+    segment_6 = gt.create_segment(v6, v1)
 
-    tiling.unique_tiles.append(gt.Polygon([v1, v2, v3, v4, v5, v6],
-                                          [segment_1, segment_2, segment_3, segment_4, segment_5, segment_6]))
+    tiling.unique_tiles.append(gt.Polygon(np.array([v1, v2, v3, v4, v5, v6]),
+                                          np.array([segment_1, segment_2, segment_3, segment_4, segment_5, segment_6])))
     tiling.tiling_instructions.append(TilingInstruction(0, ct.identity_matrix()))
     tiling.tiling_instructions.append(TilingInstruction(0, ct.translate(0.75, 0.5*math.sqrt(3.0)/2.0)))
 

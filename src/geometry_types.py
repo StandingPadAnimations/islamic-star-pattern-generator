@@ -3,19 +3,14 @@ import random
 from typing import override
 
 import numpy as np
+import numpy.typing as npt
 
 from . import core_types as ct
 
-@dataclass(frozen=True)
-class Segment:
-    start: ct.Vector2H
-    end: ct.Vector2H
+type Segment = npt.NDArray[np.float64]
 
-    def midpoint(self) -> ct.Vector2H:
-        return (self.start + self.end) / 2.0
-
-    def transform(self, matrix: ct.Vector2H) -> 'Segment':
-        return Segment(matrix @ self.start, matrix @ self.end)
+def create_segment(start: ct.Vector2H, end: ct.Vector2H) -> Segment:
+    return np.array([start, end], dtype=np.float64)
 
 @dataclass(frozen=True)
 class Ray:
@@ -60,10 +55,10 @@ class Ray:
 
 @dataclass
 class Polygon:
-    vertices: list[ct.Vector2H]
-    segments: list[Segment]
+    vertices: npt.NDArray[np.float64]
+    segments: npt.NDArray[np.float64]
     bounds_x: tuple[float, float] = field(init=False)
-    bounds_y: tuple[float, float ] = field(init=False)
+    bounds_y: tuple[float, float] = field(init=False)
     bound_rect_segments: list[Segment] = field(init=False)
     average_center: ct.Vector2H = field(init=False)
 
@@ -74,32 +69,31 @@ class Polygon:
         # Segments are specifically in clockwise order,
         # so bounds checks can be simplified.
         self.bound_rect_segments = [
-            Segment(ct.point_vector(self.bounds_x[0], self.bounds_y[0]),
+            create_segment(ct.point_vector(self.bounds_x[0], self.bounds_y[0]),
                     ct.point_vector(self.bounds_x[1], self.bounds_y[0])),
-            Segment(ct.point_vector(self.bounds_x[1], self.bounds_y[0]),
+            create_segment(ct.point_vector(self.bounds_x[1], self.bounds_y[0]),
                     ct.point_vector(self.bounds_x[1], self.bounds_y[1])),
-            Segment(ct.point_vector(self.bounds_x[1], self.bounds_y[1]),
+            create_segment(ct.point_vector(self.bounds_x[1], self.bounds_y[1]),
                     ct.point_vector(self.bounds_x[0], self.bounds_y[1])),
-            Segment(ct.point_vector(self.bounds_x[0], self.bounds_y[1]),
+            create_segment(ct.point_vector(self.bounds_x[0], self.bounds_y[1]),
                     ct.point_vector(self.bounds_x[0], self.bounds_y[0]))
         ]
-
-        self.average_center = np.array([sum(p[0] for p in self.vertices) / len(self.vertices),
-                                        sum(p[1] for p in self.vertices) / len(self.vertices)])
+        self.average_center = self.vertices[:, :2].mean(axis=0)
 
     def transform(self, matrix: ct.Vector2H) -> 'Polygon':
-        return Polygon([matrix @ v for v in self.vertices], [segment.transform(matrix) for segment in self.segments])
+        return Polygon(np.einsum('ij,kj->ki', matrix, self.vertices),
+                       np.einsum('ij,klj->kli', matrix, self.segments))
 
     def in_bounds(self, point: ct.Vector2H) -> bool:
         test_points: list[ct.Vector2H] = []
         for segment in self.bound_rect_segments:
             distance = random.random()
-            midpoint = segment.midpoint()
-            edge_dir = ct.normalize((segment.end - segment.start))
+            midpoint = segment[:, :2].mean(axis=0)
+            edge_dir = ct.normalize((segment[1] - segment[0]))
             outward_normal = np.array([edge_dir[1], -edge_dir[0]], dtype=np.float64)
             test_points.append(ct.point_vector(midpoint[0] + (outward_normal[0] * distance),
                                                midpoint[1] + (outward_normal[1] * distance)))
-        test_segments = [Segment(point, t) for t in test_points]
+        test_segments = [create_segment(point, t) for t in test_points]
 
         # To check if segments intersect, we
         # use a simple algorithm that, given
@@ -113,8 +107,8 @@ class Polygon:
             return (c[1] - a[1])*(b[0] - a[0]) > (b[1]-a[1])*(c[0]-a[0])
 
         def segments_intersect(ab: Segment, cd: Segment) -> bool:
-            return (is_counterclockwise(ab.start, cd.start, cd.end) != is_counterclockwise(ab.end, cd.start, cd.end)
-                and is_counterclockwise(ab.start, ab.end, cd.start) != is_counterclockwise(ab.start, ab.end, cd.end))
+            return (is_counterclockwise(ab[0], cd[0], cd[1]) != is_counterclockwise(ab[1], cd[0], cd[1])
+                and is_counterclockwise(ab[0], ab[1], cd[0]) != is_counterclockwise(ab[0], ab[1], cd[1]))
 
         intersection_test_results: list[bool] = []
         for segment in test_segments:
@@ -134,12 +128,12 @@ class Polygon:
 
 @dataclass
 class StarPolygon(Polygon):
-    purely_visible_segments: list[Segment] = field(default_factory=list)
+    purely_visible_segments: npt.NDArray[np.float64] = field(default_factory=lambda: np.array([]))
     rays: list[Ray] = field(default_factory=list)
 
     @override
     def transform(self, matrix: ct.Matrix2H) -> 'Polygon':
-        return StarPolygon([matrix @ v for v in self.vertices],
-                           [segment.transform(matrix) for segment in self.segments],
-                           [vs.transform(matrix) for vs in self.purely_visible_segments],
+        return StarPolygon(np.einsum('ij,kj->ki', matrix, self.vertices),
+                           np.einsum('ij,klj->kli', matrix, self.segments),
+                           np.einsum('ij,klj->kli', matrix, self.purely_visible_segments),
                            [r.transform(matrix) for r in self.rays])
