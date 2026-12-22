@@ -24,8 +24,7 @@ for commands to send. Here are the commands that can be used.
 
 | Option / Alias            | Description                                    |
 |---------------------------|------------------------------------------------|
-| tiling / t <name>         | Base tiling: regular_square, right_triangle,   |
-|                           | regular_triangle, regular_hexagon.             |
+| tiling / t <name>         | Base tiling: regular_square, right_triangle, regular_triangle, regular_hexagon. |
 | angle degrees / ad <deg>  | Ray angle for each side of a tile.             |
 | angle degrees range / adr | Cycle angles from <start> to <end> by 5 deg.   |
 |  <start> <end>            |                                                |
