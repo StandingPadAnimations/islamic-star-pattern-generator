@@ -9,8 +9,10 @@ from . import core_types as ct
 
 type Segment = npt.NDArray[np.float64]
 
+
 def create_segment(start: ct.Vector2H, end: ct.Vector2H) -> Segment:
     return np.array([start, end], dtype=np.float64)
+
 
 @dataclass(frozen=True)
 class Ray:
@@ -19,7 +21,9 @@ class Ray:
 
     def __post_init__(self):
         if self.direction[2] != 0:
-            raise ValueError("Cannot create a ray with a non-zero w component in the direction vector.")
+            raise ValueError(
+                "Cannot create a ray with a non-zero w component in the direction vector."
+            )
 
     def __hash__(self) -> int:
         return hash((self.origin.tobytes(), self.direction.tobytes()))
@@ -27,12 +31,16 @@ class Ray:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Ray):
             return NotImplemented
-        return np.array_equal(self.origin, other.origin) and np.array_equal(self.direction, other.direction)
+        return np.array_equal(self.origin, other.origin) and np.array_equal(
+            self.direction, other.direction
+        )
 
-    def transform(self, matrix: ct.Matrix2H) -> 'Ray':
+    def transform(self, matrix: ct.Matrix2H) -> "Ray":
         return Ray(matrix @ self.origin, matrix @ self.direction)
 
-    def get_intersection_with(self, ray2: Ray) -> tuple[float, ct.Vector2H] | None:
+    def get_intersection_with(
+        self, ray2: Ray
+    ) -> tuple[float, ct.Vector2H] | None:
         if np.array_equal(self.origin, ray2.origin):
             return
 
@@ -52,6 +60,7 @@ class Ray:
         cost = u + v
         point = self.origin + self.direction * u
         return cost, point
+
 
 @dataclass
 class Polygon:
@@ -76,17 +85,21 @@ class Polygon:
         p2 = ct.point_vector(max_x, max_y)
         p3 = ct.point_vector(min_x, max_y)
 
-        self.bound_rect_segments = np.array([
-            create_segment(p0, p1),
-            create_segment(p1, p2),
-            create_segment(p2, p3),
-            create_segment(p3, p0)
-        ])
+        self.bound_rect_segments = np.array(
+            [
+                create_segment(p0, p1),
+                create_segment(p1, p2),
+                create_segment(p2, p3),
+                create_segment(p3, p0),
+            ]
+        )
         self.average_center = self.vertices[:, :2].mean(axis=0)
 
-    def transform(self, matrix: ct.Vector2H) -> 'Polygon':
-        return Polygon(np.einsum('ij,kj->ki', matrix, self.vertices),
-                       np.einsum('ij,klj->kli', matrix, self.segments))
+    def transform(self, matrix: ct.Vector2H) -> "Polygon":
+        return Polygon(
+            np.einsum("ij,kj->ki", matrix, self.vertices),
+            np.einsum("ij,klj->kli", matrix, self.segments),
+        )
 
     def in_bounds(self, point: ct.Vector2H) -> bool:
         test_points: list[ct.Vector2H] = []
@@ -94,9 +107,15 @@ class Polygon:
             distance = random.random()
             midpoint = segment[:, :2].mean(axis=0)
             edge_dir = ct.normalize((segment[1] - segment[0]))
-            outward_normal = np.array([edge_dir[1], -edge_dir[0]], dtype=np.float64)
-            test_points.append(ct.point_vector(midpoint[0] + (outward_normal[0] * distance),
-                                               midpoint[1] + (outward_normal[1] * distance)))
+            outward_normal = np.array(
+                [edge_dir[1], -edge_dir[0]], dtype=np.float64
+            )
+            test_points.append(
+                ct.point_vector(
+                    midpoint[0] + (outward_normal[0] * distance),
+                    midpoint[1] + (outward_normal[1] * distance),
+                )
+            )
         test_segments = [create_segment(point, t) for t in test_points]
 
         # To check if segments intersect, we
@@ -107,12 +126,19 @@ class Polygon:
         # if the orientation of A, B, and C is opposite
         # of A, B, and D). This is borrowed from
         # Bryce Boe: https://bryceboe.com/2006/10/23/line-segment-intersection-algorithm/
-        def is_counterclockwise(a: ct.Vector2H, b: ct.Vector2H, c: ct.Vector2H) -> bool:
-            return (c[1] - a[1])*(b[0] - a[0]) > (b[1]-a[1])*(c[0]-a[0])
+        def is_counterclockwise(
+            a: ct.Vector2H, b: ct.Vector2H, c: ct.Vector2H
+        ) -> bool:
+            return (c[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c[0] - a[0])
 
         def segments_intersect(ab: Segment, cd: Segment) -> bool:
-            return (is_counterclockwise(ab[0], cd[0], cd[1]) != is_counterclockwise(ab[1], cd[0], cd[1])
-                and is_counterclockwise(ab[0], ab[1], cd[0]) != is_counterclockwise(ab[0], ab[1], cd[1]))
+            return is_counterclockwise(
+                ab[0], cd[0], cd[1]
+            ) != is_counterclockwise(
+                ab[1], cd[0], cd[1]
+            ) and is_counterclockwise(
+                ab[0], ab[1], cd[0]
+            ) != is_counterclockwise(ab[0], ab[1], cd[1])
 
         intersection_test_results: list[bool] = []
         for segment in test_segments:
@@ -128,16 +154,23 @@ class Polygon:
                 intersection_test_results.append(True)
             else:
                 intersection_test_results.append(False)
-        return intersection_test_results.count(True) > intersection_test_results.count(False)
+        return intersection_test_results.count(
+            True
+        ) > intersection_test_results.count(False)
+
 
 @dataclass
 class StarPolygon(Polygon):
-    purely_visible_segments: npt.NDArray[np.float64] = field(default_factory=lambda: np.array([]))
+    purely_visible_segments: npt.NDArray[np.float64] = field(
+        default_factory=lambda: np.array([])
+    )
     rays: list[Ray] = field(default_factory=list)
 
     @override
-    def transform(self, matrix: ct.Matrix2H) -> 'Polygon':
-        return StarPolygon(np.einsum('ij,kj->ki', matrix, self.vertices),
-                           np.einsum('ij,klj->kli', matrix, self.segments),
-                           np.einsum('ij,klj->kli', matrix, self.purely_visible_segments),
-                           [r.transform(matrix) for r in self.rays])
+    def transform(self, matrix: ct.Matrix2H) -> "Polygon":
+        return StarPolygon(
+            np.einsum("ij,kj->ki", matrix, self.vertices),
+            np.einsum("ij,klj->kli", matrix, self.segments),
+            np.einsum("ij,klj->kli", matrix, self.purely_visible_segments),
+            [r.transform(matrix) for r in self.rays],
+        )

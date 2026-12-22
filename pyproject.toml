@@ -10,3 +10,6 @@ dependencies = [
     "pycairo>=1.29.2",
     "pygame-ce>=2.5.8",
 ]
+
+[tool.ruff]
+line-length = 80

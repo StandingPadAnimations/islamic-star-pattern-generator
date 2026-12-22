@@ -17,6 +17,7 @@ ZOOM_OUT = 2
 VIEW_X_GRID_RANGE = 1000
 VIEW_Y_GRID_RANGE = 1000
 
+
 @dataclass(frozen=True)
 class RayIntersection:
     ray1: gt.Ray
@@ -26,10 +27,13 @@ class RayIntersection:
     ray1_sibling: gt.Ray
     ray2_sibling: gt.Ray
 
+
 # Most of this code is borrowed from a side
 # project, which I decided to turn into my
 # final project.
-def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.StarPolygon:
+def kaplan_star_generator(
+    polygon: gt.Polygon, params: cp.Parameters
+) -> gt.StarPolygon:
     n = len(polygon.segments)
     rays: list[tuple[gt.Ray, gt.Ray]] = []
 
@@ -55,18 +59,22 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
             inward_normal = ct.direction_vector(-edge_dir[1], edge_dir[0])
 
         direction_a = (edge_dir * cos_of_angle) + (inward_normal * sin_of_angle)
-        direction_b = (edge_dir * -cos_of_angle) + (inward_normal * sin_of_angle)
+        direction_b = (edge_dir * -cos_of_angle) + (
+            inward_normal * sin_of_angle
+        )
 
-        rays.append((gt.Ray(origin_a, direction_a), gt.Ray(origin_b, direction_b)))
+        rays.append(
+            (gt.Ray(origin_a, direction_a), gt.Ray(origin_b, direction_b))
+        )
 
     intersections: list[RayIntersection] = []
     for (ray1, ray2), (ray3, ray4) in itertools.combinations(rays, 2):
         test_rays = [
-                (ray1, ray3, ray2, ray4),
-                (ray1, ray4, ray2, ray3),
-                (ray2, ray3, ray1, ray4),
-                (ray2, ray4, ray1, ray3),
-            ]
+            (ray1, ray3, ray2, ray4),
+            (ray1, ray4, ray2, ray3),
+            (ray2, ray3, ray1, ray4),
+            (ray2, ray4, ray1, ray3),
+        ]
         for r1, r2, r1_sibling, r2_sibling in test_rays:
             res = r1.get_intersection_with(r2)
             if not res:
@@ -75,7 +83,9 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
 
             if not polygon.in_bounds(point):
                 continue
-            intersections.append(RayIntersection(r1, r2, point, cost, r1_sibling, r2_sibling))
+            intersections.append(
+                RayIntersection(r1, r2, point, cost, r1_sibling, r2_sibling)
+            )
 
     intersections.sort(key=lambda x: x.cost)
     star_segments: list[tuple[gt.Segment, bool]] = []
@@ -89,50 +99,75 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
         # of sides, that indicates we
         # have processed all possible
         # intersections.
-        if len(exhausted_rays) == 2*n:
+        if len(exhausted_rays) == 2 * n:
             break
 
-        if intersection.ray1 in exhausted_rays or intersection.ray2 in exhausted_rays:
+        if (
+            intersection.ray1 in exhausted_rays
+            or intersection.ray2 in exhausted_rays
+        ):
             continue
 
         try:
-            ray1_intersection_slope = (intersection.point[1] - intersection.ray1.origin[1]) / (intersection.point[0] - intersection.ray1.origin[0])
+            ray1_intersection_slope = (
+                intersection.point[1] - intersection.ray1.origin[1]
+            ) / (intersection.point[0] - intersection.ray1.origin[0])
         except Exception:
             ray1_intersection_slope = 0
         try:
-            ray2_intersection_slope = (intersection.ray2.origin[1] - intersection.point[1]) / (intersection.ray2.origin[0] - intersection.point[0])
+            ray2_intersection_slope = (
+                intersection.ray2.origin[1] - intersection.point[1]
+            ) / (intersection.ray2.origin[0] - intersection.point[0])
         except Exception:
             ray2_intersection_slope = 0
 
-        points_colinear = (ray1_intersection_slope == ray2_intersection_slope)
+        points_colinear = ray1_intersection_slope == ray2_intersection_slope
         if not points_colinear:
             star_points.append(intersection.point)
 
         if params.delta == 0.0:
             if not points_colinear:
-                ray1_segment = gt.create_segment(intersection.ray1.origin, intersection.point)
-                ray2_segment = gt.create_segment(intersection.ray2.origin, intersection.point)
+                ray1_segment = gt.create_segment(
+                    intersection.ray1.origin, intersection.point
+                )
+                ray2_segment = gt.create_segment(
+                    intersection.ray2.origin, intersection.point
+                )
                 star_segments.append((ray1_segment, True))
                 star_segments.append((ray2_segment, True))
             else:
-                ray_segment = gt.create_segment(intersection.ray1.origin, intersection.ray2.origin)
+                ray_segment = gt.create_segment(
+                    intersection.ray1.origin, intersection.ray2.origin
+                )
                 star_segments.append((ray_segment, True))
             star_points.append(intersection.ray1.origin)
             star_points.append(intersection.ray2.origin)
 
         elif params.delta > 0.0:
-            res1 = intersection.ray1.get_intersection_with(intersection.ray1_sibling)
+            res1 = intersection.ray1.get_intersection_with(
+                intersection.ray1_sibling
+            )
             if res1:
                 _, point = res1
                 star_points.append(point)
-                star_segments.append((gt.create_segment(intersection.ray1.origin, point), False))
-                star_segments.append((gt.create_segment(point, intersection.point), True))
-            res2 = intersection.ray2.get_intersection_with(intersection.ray2_sibling)
+                star_segments.append(
+                    (gt.create_segment(intersection.ray1.origin, point), False)
+                )
+                star_segments.append(
+                    (gt.create_segment(point, intersection.point), True)
+                )
+            res2 = intersection.ray2.get_intersection_with(
+                intersection.ray2_sibling
+            )
             if res2:
                 _, point = res2
                 star_points.append(point)
-                star_segments.append((gt.create_segment(intersection.ray2.origin, point), False))
-                star_segments.append((gt.create_segment(point, intersection.point), True))
+                star_segments.append(
+                    (gt.create_segment(intersection.ray2.origin, point), False)
+                )
+                star_segments.append(
+                    (gt.create_segment(point, intersection.point), True)
+                )
 
         ray1_encounters = encountered_rays.get(intersection.ray1, 0) + 1
         ray2_encounters = encountered_rays.get(intersection.ray2, 0) + 1
@@ -144,9 +179,16 @@ def kaplan_star_generator(polygon: gt.Polygon, params: cp.Parameters) -> gt.Star
         if ray2_encounters == params.intersections:
             exhausted_rays.add(intersection.ray2)
 
-    star_segments_in_polygon = np.array([s for s, is_p in star_segments if is_p])
+    star_segments_in_polygon = np.array(
+        [s for s, is_p in star_segments if is_p]
+    )
     all_star_segments = np.array([s for s, _ in star_segments])
-    return gt.StarPolygon(np.array(star_points), star_segments_in_polygon, all_star_segments, [r for ray_pair in rays for r in ray_pair])
+    return gt.StarPolygon(
+        np.array(star_points),
+        star_segments_in_polygon,
+        all_star_segments,
+        [r for ray_pair in rays for r in ray_pair],
+    )
 
 
 FLAGS = pygame.OPENGL | pygame.DOUBLEBUF
@@ -183,7 +225,7 @@ void main() {
 }
 """
 
-FRAGMENT_SHADER="""
+FRAGMENT_SHADER = """
 #version 330 core
 
 in vec2 vUV;
@@ -201,6 +243,7 @@ void main() {
 }
 """
 
+
 def main():
     # Rendering
     resolution = (800, 800)
@@ -211,13 +254,32 @@ def main():
     ctx = moderngl.create_context()
     ctx.enable(moderngl.BLEND)
     ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-    quad_buffer = ctx.buffer(data=array.array('f', [
-        -1.0, 1.0, 0.0, 0.0,
-        1.0, 1.0, 1.0, 0.0,
-        -1.0, -1.0, 0.0, 1.0,
-        1.0, -1.0, 1.0, 1.0,
-    ]))
-    shader_program = ctx.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
+    quad_buffer = ctx.buffer(
+        data=array.array(
+            "f",
+            [
+                -1.0,
+                1.0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                -1.0,
+                -1.0,
+                0.0,
+                1.0,
+                1.0,
+                -1.0,
+                1.0,
+                1.0,
+            ],
+        )
+    )
+    shader_program = ctx.program(
+        vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
+    )
 
     command_worker = cp.CommandPromptWorker()
     command_worker.start()
@@ -262,17 +324,21 @@ def main():
                     for poly in source_tiles:
                         star_poly = kaplan_star_generator(poly, params)
                         next_tiles.append(star_poly)
-                    new_layer = tilings.Tiling(step_x=underlying_tiling.step_x,
-                                               step_y=underlying_tiling.step_y,
-                                               unique_tiles=next_tiles,
-                                               tiling_instructions=underlying_tiling.tiling_instructions)
+                    new_layer = tilings.Tiling(
+                        step_x=underlying_tiling.step_x,
+                        step_y=underlying_tiling.step_y,
+                        unique_tiles=next_tiles,
+                        tiling_instructions=underlying_tiling.tiling_instructions,
+                    )
                     layers.append(new_layer)
                     source_tiles = next_tiles
-                star_tiling = tilings.LayeredTiling(step_x=underlying_tiling.step_x,
-                                                    step_y=underlying_tiling.step_y,
-                                                    unique_tiles=layers[0].unique_tiles,
-                                                    tiling_instructions=underlying_tiling.tiling_instructions,
-                                                    additional_layers=layers[1:])
+                star_tiling = tilings.LayeredTiling(
+                    step_x=underlying_tiling.step_x,
+                    step_y=underlying_tiling.step_y,
+                    unique_tiles=layers[0].unique_tiles,
+                    tiling_instructions=underlying_tiling.tiling_instructions,
+                    additional_layers=layers[1:],
+                )
                 render_range = (params.x_grid_range, params.y_grid_range)
             case cp.SaveSVGCommand(path):
                 # TODO: Move SVG code here
@@ -285,14 +351,19 @@ def main():
         if not star_tiling:
             continue
 
-        x_scale_factor, y_scale_factor = VIEW_X_GRID_RANGE / render_range[0], VIEW_Y_GRID_RANGE / render_range[1]
+        x_scale_factor, y_scale_factor = (
+            VIEW_X_GRID_RANGE / render_range[0],
+            VIEW_Y_GRID_RANGE / render_range[1],
+        )
         sx = resolution[0] / render_range[0]
         sy = resolution[1] / render_range[1]
         ctx.clear(1.0, 1.0, 1.0)
         RED = (1.0, 0.0, 0.0, 1.0)
         BLUE = (0.0, 0.0, 1.0, 1.0)
         current_color = RED
-        segments: list[tuple[float, float, float, float, float, float, float, float]] = []
+        segments: list[
+            tuple[float, float, float, float, float, float, float, float]
+        ] = []
         for t in [star_tiling] + star_tiling.additional_layers:
             for poly in t.generate_tiling(*render_range):
                 assert isinstance(poly, gt.StarPolygon)
@@ -303,22 +374,23 @@ def main():
                             segment[0][1] * sy,
                             segment[1][0] * sx,
                             segment[1][1] * sy,
-                            *(0.0, 0.0, 0.0, 1.0)
+                            *(0.0, 0.0, 0.0, 1.0),
                         )
-                        for segment in poly.purely_visible_segments]
+                        for segment in poly.purely_visible_segments
+                    ]
                 if cp.View.RAYS in enabled_views:
                     for ray in poly.rays:
                         normalized_direction = ct.normalize(ray.direction)
                         ray_end = ray.origin + (normalized_direction * 0.30)
                         segments.append(
-                                (
-                                    ray.origin[0] * sx,
-                                    ray.origin[1] * sy,
-                                    ray_end[0] * sx,
-                                    ray_end[1] * sy,
-                                    *current_color
-                                )
+                            (
+                                ray.origin[0] * sx,
+                                ray.origin[1] * sy,
+                                ray_end[0] * sx,
+                                ray_end[1] * sy,
+                                *current_color,
                             )
+                        )
                         current_color = RED if current_color == BLUE else BLUE
                 shader_program["uResolution"] = resolution
                 shader_program["uThickness"] = 2.0
@@ -334,9 +406,10 @@ def main():
                         segment[0][1] * sy,
                         segment[1][0] * sx,
                         segment[1][1] * sy,
-                        *current_color
+                        *current_color,
                     )
-                    for segment in tile.segments]
+                    for segment in tile.segments
+                ]
                 shader_program["uResolution"] = resolution
                 shader_program["uThickness"] = 2.0
 
@@ -347,13 +420,15 @@ def main():
 
         instance_vbo = ctx.buffer(segments_array.tobytes())
         render_object = ctx.vertex_array(
-                        shader_program,
-                        [
-                            (quad_buffer, '2f 2f', 'in_vert', 'in_texcoord'),
-                            (instance_vbo, "2f 2f 4f/i", "aP0", "aP1", "aColor")
-                        ]
-                    )
-        render_object.render(moderngl.TRIANGLE_STRIP, vertices=4, instances=num_segments)
+            shader_program,
+            [
+                (quad_buffer, "2f 2f", "in_vert", "in_texcoord"),
+                (instance_vbo, "2f 2f 4f/i", "aP0", "aP1", "aColor"),
+            ],
+        )
+        render_object.render(
+            moderngl.TRIANGLE_STRIP, vertices=4, instances=num_segments
+        )
         render_object.release()
         instance_vbo.release()
 
@@ -364,6 +439,7 @@ def main():
     command_worker.stop()
 
     return
+
 
 if __name__ == "__main__":
     main()
