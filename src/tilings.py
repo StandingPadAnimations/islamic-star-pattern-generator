@@ -146,8 +146,8 @@ def regular_hexagon_tiling() -> Tiling:
     """Create a grid of regular hexagons."""
     tiling = Tiling(step_x=1.5, step_y=(math.sqrt(3.0) / 2.0))
 
-    # Unlike the other tilings here, we're defining the hexagon
-    # with its center at the origin, because it's easier that way.
+    # Unlike the other tilings here, we're defining the hexagon with its center
+    # at the origin, because it's easier that way.
     v1 = ct.point_vector(0.5, 0.0)
     v2 = ct.point_vector(0.5 / 2.0, 0.5 * math.sqrt(3.0) / 2.0)
     v3 = ct.point_vector(-0.5 / 2.0, 0.5 * math.sqrt(3.0) / 2.0)

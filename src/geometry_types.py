@@ -37,7 +37,8 @@ class Ray:
     def __post_init__(self):
         if self.direction[2] != 0:
             raise ValueError(
-                "Cannot create a ray with a non-zero w component in the direction vector."
+                "Cannot create a ray with a non-zero w component in the"
+                "direction vector."
             )
 
     def __hash__(self) -> int:
@@ -133,14 +134,12 @@ class Polygon:
             )
         test_segments = [create_segment(point, t) for t in test_points]
 
-        # To check if segments intersect, we
-        # use a simple algorithm that, given
-        # two segments AB and CD, checks if
-        # the points A, C, and D are the opposite
-        # orientation of B, C, and D (and likewise,
-        # if the orientation of A, B, and C is opposite
-        # of A, B, and D). This is borrowed from
-        # Bryce Boe: https://bryceboe.com/2006/10/23/line-segment-intersection-algorithm/
+        # To check if segments intersect, we use a simple algorithm that, given
+        # two segments AB and CD, checks if the points A, C, and D are the
+        # opposite orientation of B, C, and D (and likewise, if the orientation
+        # of A, B, and C is opposite of A, B, and D). This is borrowed from
+        # Bryce Boe:
+        # https://bryceboe.com/2006/10/23/line-segment-intersection-algorithm/
         def is_counterclockwise(
             a: ct.Vector2H, b: ct.Vector2H, c: ct.Vector2H
         ) -> bool:
@@ -163,8 +162,7 @@ class Polygon:
                     continue
                 intersections += 1
 
-            # Odd number of intersections means
-            # the point is inside the polygon.
+            # Odd number of intersections means the point is inside the polygon.
             if intersections % 2 != 0:
                 intersection_test_results.append(True)
             else:

@@ -43,18 +43,13 @@ class RayIntersection:
     ray2_sibling: gt.Ray
 
 
-# Most of this code is borrowed from a side
-# project, which I decided to turn into my
-# final project.
 def kaplan_star_generator(
     polygon: gt.Polygon, params: cp.Parameters
 ) -> gt.StarPolygon:
     n = len(polygon.segments)
     rays: list[tuple[gt.Ray, gt.Ray]] = []
 
-    # Not used until later,
-    # but we can avoid recomputing
-    # them for each side.
+    # Not used until later, but we can avoid recomputing them for each side.
     sin_of_angle = math.sin(params.contact_angle_radians)
     cos_of_angle = math.cos(params.contact_angle_radians)
     for i in range(n):
@@ -108,11 +103,8 @@ def kaplan_star_generator(
     encountered_rays: dict[gt.Ray, int] = {}
     exhausted_rays: set[gt.Ray] = set()
     for intersection in intersections:
-        # There are two pairs of ray
-        # per side, so if the set of
-        # exhausted rays is 2 * number
-        # of sides, that indicates we
-        # have processed all possible
+        # There are two pairs of ray per side, so if the set of exhausted rays
+        # is 2 * number of sides, that indicates we have processed all possible
         # intersections.
         if len(exhausted_rays) == 2 * n:
             break
@@ -452,8 +444,6 @@ def main():
 
     pygame.quit()
     command_worker.stop()
-
-    return
 
 
 if __name__ == "__main__":
